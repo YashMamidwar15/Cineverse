@@ -1,0 +1,19 @@
+{
+  "name": "cineverse",
+  "version": "1.0.0",
+  "description": "CineVerse — Full-stack movie booking platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["movies", "booking", "cinema"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "mongoose": "^9.2.1"
+  }
+}

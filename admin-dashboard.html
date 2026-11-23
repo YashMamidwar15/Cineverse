@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineVerse — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="admin-dashboard.css" />
+</head>
+
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      Cine<span>Verse</span>
+      <div class="admin-tag">ADMIN</div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group-label">Main</div>
+      <button class="nav-item active" data-tab="overview" onclick="switchTab(this)">
+        <span class="nav-icon">📊</span> Dashboard
+      </button>
+      <button class="nav-item" data-tab="movies" onclick="switchTab(this)">
+        <span class="nav-icon">🎬</span> Movies
+        <span class="nav-badge" id="moviesCountBadge">12</span>
+      </button>
+      <button class="nav-item" data-tab="bookings" onclick="switchTab(this)">
+        <span class="nav-icon">🎟️</span> Bookings
+        <span class="nav-badge alert" id="newBookingsBadge">5</span>
+      </button>
+      <button class="nav-item" data-tab="users" onclick="switchTab(this)">
+        <span class="nav-icon">👥</span> Users
+      </button>
+
+      <div class="nav-group-label">Content</div>
+      <button class="nav-item" data-tab="revenue" onclick="switchTab(this)">
+        <span class="nav-icon">💰</span> Revenue
+      </button>
+      <button class="nav-item" data-tab="offers" onclick="switchTab(this)">
+        <span class="nav-icon">🎉</span> Offers
+      </button>
+
+      <div class="nav-group-label">System</div>
+      <button class="nav-item" data-tab="settings" onclick="switchTab(this)">
+        <span class="nav-icon">⚙️</span> Settings
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="admin-profile">
+        <div class="admin-avatar" id="adminAvatar">AD</div>
+        <div>
+          <div class="admin-name" id="adminName">Admin</div>
+          <div class="admin-role">Super Admin</div>
+        </div>
+      </div>
+      <button class="sidebar-logout" onclick="navigateTo('index.html')">← Back to Site</button>
+      <button class="sidebar-logout" style="margin-top:6px;border-color:rgba(230,57,70,.3);color:var(--red);"
+        onclick="handleLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MOBILE BAR -->
+  <div class="mobile-bar">
+    <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+    <span class="mobile-logo">CV <span>Admin</span></span>
+    <button class="mobile-notif" onclick="showToast('🔔 3 new bookings pending review')">🔔</button>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbarTitle">Dashboard</div>
+        <div class="topbar-sub" id="topbarSub">CineVerse control panel</div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" onclick="showToast('🔔 3 new bookings pending review')">🔔</button>
+        <button class="icon-btn" onclick="showToast('Refreshing data...')">🔄</button>
+        <button class="btn-red" onclick="switchTabByName('movies')">+ Add Movie</button>
+      </div>
+    </div>
+
+    <!-- ── TAB: OVERVIEW ── -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Total Revenue</div>
+          <div class="stat-value">₹8,42,600</div>
+          <div class="stat-change positive">↑ 18% vs last month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tickets Sold</div>
+          <div class="stat-value">4,821</div>
+          <div class="stat-change positive">↑ 12% vs last month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Active Users</div>
+          <div class="stat-value">1,248</div>
+          <div class="stat-change positive">↑ 8% vs last month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Movies Listed</div>
+          <div class="stat-value" id="totalMoviesStat">12</div>
+          <div class="stat-change neutral">0 added this week</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Monthly Revenue</div>
+            <div class="panel-sub">Last 6 months</div>
+          </div>
+          <div class="bar-chart" id="revenueChart"></div>
+          <div class="bar-labels" id="revenueLabels"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Top Performing Movies</div>
+          </div>
+          <div id="topMoviesList"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px;">
+        <div class="panel-header">
+          <div class="panel-title">Recent Bookings</div>
+          <button class="panel-link" onclick="switchTabByName('bookings')">View All →</button>
+        </div>
+        <div id="recentBookingsTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: MOVIES ── -->
+    <div class="tab-content" id="tab-movies">
+      <div class="action-bar">
+        <input type="text" class="search-input" placeholder="🔍 Search movies..."
+          oninput="filterMoviesAdmin(this.value)" />
+        <button class="btn-red" onclick="openAddMovie()">+ Add New Movie</button>
+      </div>
+      <div class="panel">
+        <div id="moviesTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: BOOKINGS ── -->
+    <div class="tab-content" id="tab-bookings">
+      <div class="action-bar">
+        <input type="text" class="search-input" placeholder="🔍 Search by name, movie..."
+          oninput="filterBookingsAdmin(this.value)" />
+        <select class="filter-select" onchange="filterBookingsByStatus(this.value)">
+          <option value="all">All Status</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="pending">Pending</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+      <div class="panel">
+        <div id="bookingsTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: USERS ── -->
+    <div class="tab-content" id="tab-users">
+      <div class="action-bar">
+        <input type="text" class="search-input" placeholder="🔍 Search users..." oninput="filterUsers(this.value)" />
+        <select class="filter-select" onchange="filterUsersByStatus(this.value)">
+          <option value="all">All Users</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+          <option value="banned">Banned</option>
+        </select>
+      </div>
+      <div class="panel">
+        <div id="usersTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: REVENUE ── -->
+    <div class="tab-content" id="tab-revenue">
+      <div class="stats-row" style="margin-bottom:20px;">
+        <div class="stat-card">
+          <div class="stat-label">This Month</div>
+          <div class="stat-value">₹1,42,800</div>
+          <div class="stat-change positive">↑ 22%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">This Week</div>
+          <div class="stat-value">₹38,400</div>
+          <div class="stat-change positive">↑ 9%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Avg. Ticket Price</div>
+          <div class="stat-value">₹174</div>
+          <div class="stat-change neutral">Stable</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Refunds Issued</div>
+          <div class="stat-value">₹8,200</div>
+          <div class="stat-change negative">↑ 3% (Watch)</div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Revenue by Genre</div>
+          </div>
+          <div id="genreRevenueList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Top Cities</div>
+          </div>
+          <div id="cityRevenueList"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:20px;">
+        <div class="panel-header">
+          <div class="panel-title">Transaction Log</div>
+          <button class="btn-outline-admin" onclick="showToast('Exporting CSV...')">⬇ Export CSV</button>
+        </div>
+        <div id="transactionTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: OFFERS ── -->
+    <div class="tab-content" id="tab-offers">
+      <div class="action-bar">
+        <div></div>
+        <button class="btn-red" onclick="openAddOffer()">+ Create Offer</button>
+      </div>
+      <div class="panel">
+        <div id="offersTable"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: SETTINGS ── -->
+    <div class="tab-content" id="tab-settings">
+      <div class="settings-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Site Settings</div>
+          </div>
+          <div class="settings-form">
+            <div class="form-field"><label>Site Name</label><input type="text" value="CineVerse" /></div>
+            <div class="form-field"><label>Support Email</label><input type="email" value="support@cineverse.com" />
+            </div>
+            <div class="form-field">
+              <label>Default City</label>
+              <select>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Bangalore</option>
+              </select>
+            </div>
+            <div class="form-field"><label>Max Seats Per Booking</label><input type="number" value="10" min="1"
+                max="20" /></div>
+            <button class="btn-red" onclick="showToast('✅ Settings saved!')">Save Settings</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Maintenance</div>
+          </div>
+          <div class="toggle-list">
+            <div class="toggle-item">
+              <div>
+                <div class="toggle-label">Maintenance Mode</div>
+                <div class="toggle-sub">Temporarily disable public access</div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox"
+                  onchange="saveSetting(this, 'Maintenance mode')" /><span class="toggle-knob"></span></label>
+            </div>
+            <div class="toggle-item">
+              <div>
+                <div class="toggle-label">New Registrations</div>
+                <div class="toggle-sub">Allow users to sign up</div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" checked
+                  onchange="saveSetting(this, 'New registrations')" /><span class="toggle-knob"></span></label>
+            </div>
+            <div class="toggle-item">
+              <div>
+                <div class="toggle-label">Email Notifications</div>
+                <div class="toggle-sub">System-wide email dispatch</div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" checked
+                  onchange="saveSetting(this, 'Email notifications')" /><span class="toggle-knob"></span></label>
+            </div>
+            <div class="toggle-item">
+              <div>
+                <div class="toggle-label">Auto-Refunds</div>
+                <div class="toggle-sub">Process refunds automatically on cancellation</div>
+              </div>
+              <label class="toggle-switch"><input type="checkbox" checked
+                  onchange="saveSetting(this, 'Auto-refunds')" /><span class="toggle-knob"></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ADD/EDIT MOVIE MODAL -->
+  <div class="overlay" id="movieOverlay" onclick="closeOnOverlay(event,'movieOverlay')">
+    <div class="admin-modal">
+      <button class="modal-close" onclick="closeMovieModal()">✕</button>
+      <div class="modal-title" id="movieModalTitle">Add New Movie</div>
+      <div class="settings-form" style="padding:0; margin-top:20px;">
+        <div class="form-row">
+          <div class="form-field"><label>Title</label><input type="text" id="mTitle" placeholder="Movie title" /></div>
+          <div class="form-field">
+            <label>Genre</label>
+            <select id="mGenre">
+              <option>action</option>
+              <option>horror</option>
+              <option>comedy</option>
+              <option>romance</option>
+              <option>drama</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field"><label>Description</label><input type="text" id="mDesc"
+            placeholder="Short description..." /></div>
+        <div class="form-row">
+          <div class="form-field"><label>Duration</label><input type="text" id="mDuration" placeholder="e.g. 2h 15m" />
+          </div>
+          <div class="form-field"><label>Ticket Price (₹)</label><input type="number" id="mPrice" placeholder="150" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field"><label>Language</label><input type="text" id="mLang" placeholder="Hindi / English" />
+          </div>
+          <div class="form-field"><label>Badge (optional)</label><input type="text" id="mBadge"
+              placeholder="IMAX, 4K, Dolby..." /></div>
+        </div>
+        <div class="form-field"><label>Showtimes (comma separated)</label><input type="text" id="mTimes"
+            placeholder="10:00 AM, 2:00 PM, 7:00 PM" /></div>
+        <button class="btn-red" style="width:100%;padding:12px;margin-top:8px;" onclick="saveMovie()">Save
+          Movie</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD OFFER MODAL -->
+  <div class="overlay" id="offerOverlay" onclick="closeOnOverlay(event,'offerOverlay')">
+    <div class="admin-modal" style="max-width:400px;">
+      <button class="modal-close" onclick="document.getElementById('offerOverlay').classList.remove('open')">✕</button>
+      <div class="modal-title">Create Offer</div>
+      <div class="settings-form" style="padding:0;margin-top:20px;">
+        <div class="form-field"><label>Offer Title</label><input type="text" id="oTitle" placeholder="Weekend Deal" />
+        </div>
+        <div class="form-field"><label>Code</label><input type="text" id="oCode" placeholder="WEEKEND20"
+            style="text-transform:uppercase" /></div>
+        <div class="form-row">
+          <div class="form-field"><label>Discount (%)</label><input type="number" id="oDiscount" placeholder="20" />
+          </div>
+          <div class="form-field"><label>Expiry Date</label><input type="date" id="oExpiry" /></div>
+        </div>
+        <button class="btn-red" style="width:100%;padding:12px;margin-top:8px;" onclick="saveOffer()">Create
+          Offer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE MODAL -->
+  <div class="overlay" id="deleteOverlay" onclick="closeOnOverlay(event,'deleteOverlay')">
+    <div class="confirm-modal">
+      <div class="confirm-icon">🗑️</div>
+      <div class="confirm-title" id="deleteConfirmTitle">Delete Movie?</div>
+      <p class="confirm-desc" id="deleteConfirmDesc">This will permanently remove it from the listings.</p>
+      <div class="confirm-btns">
+        <button class="btn-outline-admin"
+          onclick="document.getElementById('deleteOverlay').classList.remove('open')">Cancel</button>
+        <button class="btn-red" onclick="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+  <script src="admin-dashboard.js"></script>
+  <script>
+    // Auth guard — admin only
+    (function () {
+      const user = requireAdmin("index.html");
+      if (!user) return;
+      const initials = user.name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase();
+      document.getElementById("adminAvatar").textContent = initials;
+      document.getElementById("adminName").textContent = user.name;
+
+      const now = new Date();
+      document.getElementById("topbarSub").textContent =
+        `CineVerse control panel — ${now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" })}`;
+    })();
+
+    function handleLogout() {
+      authLogout("index.html");
+    }
+  </script>
+</body>
+
+</html>

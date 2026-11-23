@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineVerse — My Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="user-dashboard.css" />
+</head>
+
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo" onclick="navigateTo('index.html')">Cine<span>Verse</span></div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sidebarAvatar">RK</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarName">Rohan Kumar</div>
+        <div class="user-email" id="sidebarEmail">rohan@email.com</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-tab="overview" onclick="switchTab(this)">
+        <span class="nav-icon">🏠</span> Overview
+      </button>
+      <button class="nav-item" data-tab="bookings" onclick="switchTab(this)">
+        <span class="nav-icon">🎟️</span> My Bookings
+        <span class="nav-badge" id="bookingsBadge">3</span>
+      </button>
+      <button class="nav-item" data-tab="wishlist" onclick="switchTab(this)">
+        <span class="nav-icon">❤️</span> Wishlist
+        <span class="nav-badge" id="wishlistBadge">5</span>
+      </button>
+      <button class="nav-item" data-tab="history" onclick="switchTab(this)">
+        <span class="nav-icon">📋</span> History
+      </button>
+      <button class="nav-item" data-tab="rewards" onclick="switchTab(this)">
+        <span class="nav-icon">🏆</span> Rewards
+      </button>
+      <button class="nav-item" data-tab="settings" onclick="switchTab(this)">
+        <span class="nav-icon">⚙️</span> Settings
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="sidebar-logout" onclick="navigateTo('index.html')">← Back to Home</button>
+      <button class="sidebar-logout" style="margin-top:8px;border-color:rgba(230,57,70,.3);color:var(--red);"
+        onclick="handleLogout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MOBILE TOPBAR -->
+  <div class="mobile-bar">
+    <button class="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+    <span class="mobile-logo" onclick="navigateTo('index.html')" style="cursor:pointer;">Cine<span>Verse</span></span>
+    <button class="mobile-notif" onclick="showToast('🔔 No new notifications')">🔔</button>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbarTitle">Overview</div>
+        <div class="topbar-sub" id="topbarSub">Welcome back! Here's your activity.</div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" onclick="showToast('🔔 No new notifications')">🔔</button>
+        <button class="btn-red" onclick="navigateTo('index.html')"
+          style="font-size:.82rem;padding:9px 18px;border:none;border-radius:4px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:700;background:var(--red);color:#fff;transition:background .2s;">Browse
+          Movies</button>
+      </div>
+    </div>
+
+    <!-- ── TAB: OVERVIEW ── -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-icon">🎟️</div>
+          <div class="stat-value" id="statTickets">3</div>
+          <div class="stat-label">Active Bookings</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">🎬</div>
+          <div class="stat-value" id="statWatched">12</div>
+          <div class="stat-label">Movies Watched</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">💰</div>
+          <div class="stat-value" id="statSpent">₹2,140</div>
+          <div class="stat-label">Total Spent</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">🏆</div>
+          <div class="stat-value" id="statPoints">480</div>
+          <div class="stat-label">Reward Points</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Upcoming Shows</div>
+            <button class="panel-link" onclick="switchTabById('bookings')">View All →</button>
+          </div>
+          <div id="upcomingList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Recommended for You</div>
+          </div>
+          <div id="recommendedList"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 24px">
+        <div class="panel-header">
+          <div class="panel-title">Monthly Spending</div>
+          <div class="panel-sub">Last 6 months</div>
+        </div>
+        <div class="bar-chart" id="spendingChart"></div>
+        <div class="bar-labels" id="chartLabels"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: MY BOOKINGS ── -->
+    <div class="tab-content" id="tab-bookings">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">My Bookings</div>
+          <div class="filter-row">
+            <button class="chip active" onclick="filterBookings(this, 'all')">All</button>
+            <button class="chip" onclick="filterBookings(this, 'upcoming')">Upcoming</button>
+            <button class="chip" onclick="filterBookings(this, 'past')">Past</button>
+          </div>
+        </div>
+        <div id="bookingsList"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: WISHLIST ── -->
+    <div class="tab-content" id="tab-wishlist">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">My Wishlist</div>
+          <button class="panel-link" onclick="clearWishlist()">Clear All ✕</button>
+        </div>
+        <div class="movies-grid-dash" id="wishlistGrid"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: HISTORY ── -->
+    <div class="tab-content" id="tab-history">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Watch History</div>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: REWARDS ── -->
+    <div class="tab-content" id="tab-rewards">
+      <div class="rewards-hero">
+        <div class="rewards-badge">🏆</div>
+        <div>
+          <div class="rewards-title">Gold Member</div>
+          <div class="rewards-sub">You have <strong>480 points</strong> — 20 points away from Platinum!</div>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Gold (480 pts)</span><span>Platinum (500 pts)</span></div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: 96%"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top: 24px">
+        <div class="panel-header">
+          <div class="panel-title">Available Rewards</div>
+        </div>
+        <div class="rewards-grid" id="rewardsGrid"></div>
+      </div>
+      <div class="panel" style="margin-top: 24px">
+        <div class="panel-header">
+          <div class="panel-title">Points History</div>
+        </div>
+        <div id="pointsHistory"></div>
+      </div>
+    </div>
+
+    <!-- ── TAB: SETTINGS ── -->
+    <div class="tab-content" id="tab-settings">
+      <div class="settings-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Profile</div>
+          </div>
+          <div class="settings-form">
+            <div class="form-row">
+              <div class="form-field"><label>First Name</label><input type="text" id="settingsFirstName"
+                  value="Rohan" /></div>
+              <div class="form-field"><label>Last Name</label><input type="text" id="settingsLastName" value="Kumar" />
+              </div>
+            </div>
+            <div class="form-field"><label>Email</label><input type="email" id="settingsEmail"
+                value="rohan@email.com" /></div>
+            <div class="form-field"><label>Phone</label><input type="tel" id="settingsPhone" value="+91 9876543210" />
+            </div>
+            <div class="form-field">
+              <label>City</label>
+              <select id="settingsCity">
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Bangalore</option>
+                <option>Hyderabad</option>
+                <option>Chennai</option>
+                <option>Pune</option>
+              </select>
+            </div>
+            <button class="btn-red" onclick="saveProfile()">Save Changes</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel" style="margin-bottom: 20px">
+            <div class="panel-header">
+              <div class="panel-title">Preferences</div>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-item">
+                <div>
+                  <div class="toggle-label">Email Notifications</div>
+                  <div class="toggle-sub">Booking confirmations, offers</div>
+                </div>
+                <label class="toggle-switch"><input type="checkbox" checked
+                    onchange="savePref(this, 'Email notifications')" /><span class="toggle-knob"></span></label>
+              </div>
+              <div class="toggle-item">
+                <div>
+                  <div class="toggle-label">New Release Alerts</div>
+                  <div class="toggle-sub">Get notified when movies drop</div>
+                </div>
+                <label class="toggle-switch"><input type="checkbox" checked
+                    onchange="savePref(this, 'New release alerts')" /><span class="toggle-knob"></span></label>
+              </div>
+              <div class="toggle-item">
+                <div>
+                  <div class="toggle-label">Promotional Offers</div>
+                  <div class="toggle-sub">Discounts and special deals</div>
+                </div>
+                <label class="toggle-switch"><input type="checkbox"
+                    onchange="savePref(this, 'Promotional offers')" /><span class="toggle-knob"></span></label>
+              </div>
+              <div class="toggle-item">
+                <div>
+                  <div class="toggle-label">Weekend Reminders</div>
+                  <div class="toggle-sub">Reminder every Friday</div>
+                </div>
+                <label class="toggle-switch"><input type="checkbox" checked
+                    onchange="savePref(this, 'Weekend reminders')" /><span class="toggle-knob"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Password</div>
+            </div>
+            <div class="settings-form">
+              <div class="form-field"><label>Current Password</label><input type="password" placeholder="••••••••" />
+              </div>
+              <div class="form-field"><label>New Password</label><input type="password" placeholder="••••••••" /></div>
+              <button class="btn-red" onclick="showToast('✅ Password updated!')">Update Password</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- CANCEL BOOKING MODAL -->
+  <div class="overlay" id="cancelOverlay" onclick="closeCancelModal(event)">
+    <div class="confirm-modal">
+      <div class="confirm-icon">⚠️</div>
+      <div class="confirm-title">Cancel Booking?</div>
+      <p class="confirm-desc">This action cannot be undone. Your refund will be processed in 3–5 business days.</p>
+      <div class="confirm-btns">
+        <button class="btn-outline-dash"
+          onclick="document.getElementById('cancelOverlay').classList.remove('open')">Keep It</button>
+        <button class="btn-red" onclick="confirmCancel()">Yes, Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="auth.js"></script>
+  <script src="user-dashboard.js"></script>
+</body>
+
+</html>
