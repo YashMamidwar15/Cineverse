@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discover Movies — CineVerse</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/movie.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body data-page="movies">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section class="page-hero-compact">
+      <div class="container">
+        <h1 id="moviesPageTitle">Discover Movies</h1>
+        <p id="moviesPageSub">Browse and search the complete TMDB catalogue.</p>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="filter-toolbar">
+        <div class="filter-row" style="justify-content: space-between;">
+          <div class="category-tabs" role="tablist" aria-label="Movie categories">
+            <button type="button" class="tab-btn active" data-category="popular">Popular</button>
+            <button type="button" class="tab-btn" data-category="trending">Trending</button>
+            <button type="button" class="tab-btn" data-category="now-playing">Now Showing</button>
+            <button type="button" class="tab-btn" data-category="upcoming">Upcoming</button>
+            <button type="button" class="tab-btn" data-category="top-rated">Top Rated</button>
+          </div>
+          <span id="resultsCount" style="font-size:0.84rem;color:var(--lavender);"></span>
+        </div>
+
+        <div class="filter-controls">
+          <input type="search" id="moviesSearchInput" class="form-input" placeholder="Search by movie title..." style="flex:1;min-width:220px;" aria-label="Search movies" />
+          <select id="genreFilter" class="form-select" aria-label="Filter by genre">
+            <option value="">All Genres</option>
+          </select>
+          <select id="sortFilter" class="form-select" aria-label="Sort movies">
+            <option value="popularity.desc">Sort: Most Popular</option>
+            <option value="vote_average.desc">Sort: Highest Rated</option>
+            <option value="primary_release_date.desc">Sort: Newest Releases</option>
+            <option value="revenue.desc">Sort: Highest Grossing</option>
+          </select>
+          <input type="number" id="yearFilter" class="form-input" placeholder="Release year" min="1900" max="2030" style="width:135px;min-width:120px;" aria-label="Filter by release year" />
+          <button type="button" class="btn btn-outline btn-sm" id="clearFiltersBtn">Reset</button>
+        </div>
+      </div>
+
+      <div id="tmdbNoticeSlot"></div>
+      <div class="movies-grid" id="moviesGrid"></div>
+      <div class="pagination" id="moviesPagination"></div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/search.js"></script>
+  <script src="/js/favourites.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/movies.js"></script>
+</body>
+</html>

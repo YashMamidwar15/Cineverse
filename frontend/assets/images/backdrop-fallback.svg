@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#501345"/>
+      <stop offset="50%" stop-color="#1e2a30"/>
+      <stop offset="100%" stop-color="#34454c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <circle cx="640" cy="340" r="76" fill="#501345" fill-opacity="0.7" stroke="#fdbf68" stroke-width="3"/>
+  <polygon points="622,306 622,374 678,340" fill="#fdbf68"/>
+  <text x="640" y="468" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" font-weight="700" fill="#f6f2f4" letter-spacing="6">CINEVERSE</text>
+</svg>

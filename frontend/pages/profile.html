@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile &amp; Bookings — CineVerse</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/movie.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body data-page="profile">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section class="page-hero-compact">
+      <div class="container">
+        <h1 id="profileHeading">My Account</h1>
+        <p id="profileSub">Loading profile...</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <!-- Real MongoDB Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-label">Active Bookings</div>
+            <div class="stat-card-value" id="statActiveBookings">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Tickets Booked</div>
+            <div class="stat-card-value" id="statTotalTickets">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Total Recorded</div>
+            <div class="stat-card-value" id="statTotalSpent">₹0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Saved Favourites</div>
+            <div class="stat-card-value" id="statFavourites">0</div>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="dash-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-profile-tab="bookings">Booking History</button>
+          <button type="button" class="tab-btn" data-profile-tab="favourites">Saved Favourites</button>
+          <button type="button" class="tab-btn" data-profile-tab="settings">Account Settings</button>
+        </div>
+
+        <!-- Tab 1: Bookings -->
+        <div class="dash-panel active" id="panel-bookings">
+          <div class="filter-row" style="margin-bottom:18px;">
+            <button type="button" class="tab-btn active" data-booking-filter="all">All</button>
+            <button type="button" class="tab-btn" data-booking-filter="confirmed">Confirmed</button>
+            <button type="button" class="tab-btn" data-booking-filter="cancelled">Cancelled</button>
+          </div>
+          <div class="booking-history-list" id="bookingHistoryList"></div>
+        </div>
+
+        <!-- Tab 2: Favourites -->
+        <div class="dash-panel" id="panel-favourites">
+          <div class="movies-grid" id="profileFavouritesGrid"></div>
+        </div>
+
+        <!-- Tab 3: Settings -->
+        <div class="dash-panel" id="panel-settings">
+          <div class="settings-two-col">
+            <div class="panel">
+              <div class="panel-title">Profile Details</div>
+              <form id="profileForm">
+                <div class="form-group">
+                  <label class="form-label" for="setName">Full Name</label>
+                  <input type="text" id="setName" class="form-input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="setEmail">Email</label>
+                  <input type="email" id="setEmail" class="form-input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="setPhone">Phone</label>
+                  <input type="tel" id="setPhone" class="form-input" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="setCity">City</label>
+                  <select id="setCity" class="form-select">
+                    <option value="Mumbai">Mumbai</option>
+                    <option value="Delhi">Delhi</option>
+                    <option value="Bangalore">Bangalore</option>
+                    <option value="Hyderabad">Hyderabad</option>
+                    <option value="Chennai">Chennai</option>
+                    <option value="Pune">Pune</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+              </form>
+            </div>
+
+            <div>
+              <div class="panel">
+                <div class="panel-title">Change Password</div>
+                <form id="passwordForm">
+                  <div class="form-group">
+                    <label class="form-label" for="currentPassword">Current Password</label>
+                    <input type="password" id="currentPassword" class="form-input" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="newPassword">New Password (min 6 chars)</label>
+                    <input type="password" id="newPassword" class="form-input" required />
+                  </div>
+                  <button type="submit" class="btn btn-brand">Update Password</button>
+                </form>
+              </div>
+
+              <div class="panel">
+                <div class="panel-title">Notification Preferences</div>
+                <div class="toggle-row">
+                  <div>
+                    <strong>Booking &amp; Account Emails</strong>
+                    <div style="font-size:0.8rem;color:var(--lavender);">Booking references and updates</div>
+                  </div>
+                  <input type="checkbox" id="prefEmail" aria-label="Email Notifications" />
+                </div>
+                <div class="toggle-row">
+                  <div>
+                    <strong>New Release Alerts</strong>
+                    <div style="font-size:0.8rem;color:var(--lavender);">Notifications for upcoming films</div>
+                  </div>
+                  <input type="checkbox" id="prefReleases" aria-label="New Release Alerts" />
+                </div>
+                <div class="toggle-row">
+                  <div>
+                    <strong>Promotional Offers</strong>
+                    <div style="font-size:0.8rem;color:var(--lavender);">Discount codes and special deals</div>
+                  </div>
+                  <input type="checkbox" id="prefPromo" aria-label="Promotional Offers" />
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="savePrefsBtn" style="margin-top:14px;">Save Preferences</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/search.js"></script>
+  <script src="/js/favourites.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/profile.js"></script>
+</body>
+</html>

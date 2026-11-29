@@ -1,127 +1,212 @@
-# 🎬 CineVerse — Full Stack Movie Booking Platform
+# 🎬 CineVerse — Movie Discovery & Ticket Booking Platform
 
-A complete, interconnected cinema booking website with three linked pages, real authentication, and role-based access.
+CineVerse is a full-stack movie discovery and ticket-booking web application built with **HTML, CSS, Vanilla JavaScript, Node.js, Express.js, MongoDB, and Mongoose**, integrated with **The Movie Database (TMDB) API**.
 
 ---
 
-## 📁 Project Structure
+## 📁 Folder Structure
 
 ```
 cineverse/
-├── server.js              ← Express + Mongoose backend
+├── backend/
+│   ├── config/
+│   │   ├── cinemas.js              # Demonstration cinemas, showtimes, and seat tiers
+│   │   ├── db.js                   # MongoDB connection & safe demo data seeding
+│   │   └── tmdb.js                 # TMDB credential & image URL config
+│   ├── controllers/
+│   │   ├── adminController.js      # Real MongoDB admin analytics, bookings, users & offers
+│   │   ├── authController.js       # Register, login, logout, current user
+│   │   ├── bookingController.js    # Cinemas, occupied seats, promo validation, booking CRUD
+│   │   ├── favouriteController.js  # MongoDB favourites CRUD
+│   │   ├── movieController.js      # TMDB proxy endpoints
+│   │   └── userController.js       # Profile, password & preferences updates
+│   ├── middleware/
+│   │   ├── authMiddleware.js       # JWT cookie/Bearer verification & admin role guard
+│   │   └── errorMiddleware.js      # 404 & centralized error handling
+│   ├── models/
+│   │   ├── Booking.js              # Bookings with compound unique seat-lock index
+│   │   ├── Favourite.js            # User-scoped TMDB movie favourites
+│   │   ├── Movie.js                # Movie metadata snapshots for booked titles
+│   │   ├── Offer.js                # Promo discount codes
+│   │   └── User.js                 # Users with bcrypt password hashing
+│   ├── routes/
+│   │   ├── adminRoutes.js
+│   │   ├── authRoutes.js
+│   │   ├── bookingRoutes.js
+│   │   ├── favouriteRoutes.js
+│   │   ├── movieRoutes.js
+│   │   └── userRoutes.js
+│   ├── services/
+│   │   └── tmdbService.js          # Reusable TMDB client with TTL cache & request dedup
+│   ├── utils/
+│   │   ├── bookingRef.js           # Unique booking reference generator
+│   │   └── validators.js           # Input validation helpers
+│   └── server.js                   # Express server entry point (serves only /frontend)
+├── frontend/
+│   ├── assets/
+│   │   ├── icons/favicon.svg
+│   │   └── images/
+│   │       ├── backdrop-fallback.svg
+│   │       └── poster-fallback.svg
+│   ├── css/
+│   │   ├── variables.css           # Brand palette (#fdbf68, #c0a9b3, #501345, #34454c)
+│   │   ├── style.css               # Core design system, navbar, cards, modals, footer
+│   │   ├── movie.css               # Details, seat map, booking, auth, profile & admin UI
+│   │   └── responsive.css          # Desktop, laptop, tablet & mobile breakpoints
+│   ├── js/
+│   │   ├── api.js                  # Central API client, escaping, debounce, formatters
+│   │   ├── auth.js                 # Server-synced auth session & page guards
+│   │   ├── auth-pages.js           # Login & registration form handlers
+│   │   ├── booking.js              # Seat map, live occupied seats, promo & confirmation
+│   │   ├── favourites.js           # Favourites page & shared heart-toggle logic
+│   │   ├── home.js                 # Homepage rails & featured popular hero
+│   │   ├── movie-details.js        # Dynamic movie details, cast, trailer & recommendations
+│   │   ├── movies.js               # Discovery, genre/year/sort filters, search & pagination
+│   │   ├── profile.js              # User stats, booking history, settings & password change
+│   │   ├── search.js               # Global debounced navbar search suggestions
+│   │   ├── ui.js                   # Shared navbar, footer & movie cards
+│   │   └── admin.js                # Admin overview, bookings, users & promo management
+│   ├── pages/
+│   │   ├── admin.html
+│   │   ├── booking.html
+│   │   ├── favourites.html
+│   │   ├── login.html
+│   │   ├── movie-details.html
+│   │   ├── movies.html
+│   │   ├── profile.html
+│   │   └── register.html
+│   └── index.html                  # Homepage
+├── .env.example                    # Environment variable template
+├── .gitignore
 ├── package.json
-├── auth.js                ← Shared auth utilities (used by all pages)
-│
-├── index.html             ← Main site (movie listings, booking)
-├── style.css              ← Main site styles
-├── app.js                 ← Main site logic
-│
-├── user-dashboard.html    ← User dashboard (bookings, wishlist, rewards)
-├── user-dashboard.css     ← User dashboard styles
-├── user-dashboard.js      ← User dashboard logic
-│
-├── admin-dashboard.html   ← Admin panel (movies CRUD, users, revenue)
-├── admin-dashboard.css    ← Admin styles
-└── admin-dashboard.js     ← Admin logic
+└── README.md
 ```
 
 ---
 
-## 🚀 Setup & Run
+## ⚙️ Environment Variables
 
-### 1. Prerequisites
-- Node.js (v20+)
-- MongoDB running locally on port 27017
+Copy `.env.example` to `.env` (already created locally for you) and add your TMDB credentials from [TMDB API Settings](https://www.themoviedb.org/settings/api):
 
-### 2. Install dependencies
+| Variable | Required | Description |
+|---|---|---|
+| `PORT` | No (default `3000`) | HTTP server port (defaults to `3000` to avoid macOS AirPlay Receiver on `5000`) |
+| `NODE_ENV` | No (`development`) | `development` or `production` |
+| `MONGODB_URI` | Yes | MongoDB connection string (default `mongodb://localhost:27017/cineverse`) |
+| `JWT_SECRET` | Yes | Secret key used to sign authentication JWT cookies |
+| `JWT_EXPIRES_IN` | No (`7d`) | JWT lifetime |
+| `TMDB_READ_ACCESS_TOKEN` | Recommended* | TMDB v4 Read Access Token (Bearer auth) |
+| `TMDB_API_KEY` | Alternative* | TMDB v3 API Key (used if `TMDB_READ_ACCESS_TOKEN` is omitted) |
+| `TMDB_BASE_URL` | No | Defaults to `https://api.themoviedb.org/3` |
+| `TMDB_IMAGE_BASE_URL` | No | Defaults to `https://image.tmdb.org/t/p` |
+| `CORS_ORIGIN` | No | Optional comma-separated list of allowed origins |
+
+\* Provide either `TMDB_READ_ACCESS_TOKEN` or `TMDB_API_KEY`. Credentials are read strictly on the backend and never exposed to frontend JavaScript.
+
+---
+
+## 🚀 Installation & Running
+
+### Prerequisites
+- **Node.js** v20+
+- **MongoDB** running locally on port `27017` (or a valid `MONGODB_URI`)
+
+### Commands
+
 ```bash
+# 1. Install dependencies
 npm install
-```
 
-### 3. Start the server
-```bash
+# 2. Add your TMDB credentials to .env
+#    TMDB_READ_ACCESS_TOKEN=...   (or TMDB_API_KEY=...)
+
+# 3. Start the server
 npm start
+
+# Development mode (auto-restarts on backend file changes)
+npm run dev
 ```
 
-Server runs on **http://localhost:5000**
-
-### 4. Open the site
-Open **http://localhost:5000/index.html** in your browser.
-
-> The server also serves all static files, so every page is accessible via http://localhost:5000/
+Open **http://localhost:3000** in your browser.
 
 ---
 
-## 🔑 Demo Accounts
+## 🔑 Seeded Demo Accounts
 
-Two accounts are **automatically seeded** on first run:
+If not already present in MongoDB, CineVerse seeds two demo accounts with bcrypt-hashed passwords:
 
-| Role  | Email                    | Password   | Redirects to        |
-|-------|--------------------------|------------|---------------------|
-| User  | `rohan@email.com`        | `test123`  | User Dashboard      |
-| Admin | `admin@cineverse.com`    | `admin123` | Admin Panel         |
+| Role | Email | Password |
+|---|---|---|
+| User | `rohan@email.com` | `test123` |
+| Admin | `admin@cineverse.com` | `admin123` |
 
----
+*(Any legacy plaintext user passwords from earlier CineVerse databases are transparently verified and upgraded to bcrypt hashes on next sign-in.)*
 
-## 🔗 How Pages Are Linked
-
-```
-index.html
-  ├── Sign In → stores user in localStorage → updates nav
-  ├── [Logged-in User] My Dashboard → user-dashboard.html
-  ├── [Logged-in Admin] Admin Panel → admin-dashboard.html
-  └── Book Now → requires login (opens auth modal if not logged in)
-
-user-dashboard.html
-  ├── Auth guard: redirects to index.html if not logged in
-  ├── Browse Movies → back to index.html
-  ├── Back to Home → index.html
-  └── Sign Out → clears session → index.html
-
-admin-dashboard.html
-  ├── Auth guard: redirects to index.html if not logged in OR not admin
-  ├── Back to Site → index.html
-  └── Sign Out → clears session → index.html
-```
+Seeded demonstration promo codes: `WELCOME20` (20% off, min ₹200), `COUPLE100` (₹100 off, min ₹400), `STUDENT15` (15% off, min ₹150).
 
 ---
 
-## ✨ Features
+## 📡 Backend API Documentation
 
-**Main Site (index.html)**
-- Browse 12 movies with filtering, sorting, search
-- Genre filter pills, language filter
-- Wishlist (heart button on cards)
-- Booking modal with seat picker + showtime selection
-- Cart with checkout
-- Sign In / Register modal with demo account shortcuts
-- Role-aware navigation (shows dashboard link when logged in)
-- Smooth page transitions
+### System
+- `GET /api/health` — Server status & whether TMDB credentials are configured
 
-**User Dashboard**
-- Overview with stats, upcoming shows, recommendations, spending chart
-- Bookings tab (filter by upcoming/past, cancel bookings)
-- Wishlist tab
-- Watch history with star ratings
-- Rewards & points system
-- Settings (profile, preferences, password)
+### Authentication (`/api/auth`)
+- `POST /api/auth/register` — Register user (`name`, `email`, `password`, `city`, `phone`)
+- `POST /api/auth/login` — Authenticate and set `httpOnly` JWT cookie
+- `POST /api/auth/logout` — Clear auth cookie
+- `GET /api/auth/me` *(auth)* — Return current authenticated user
 
-**Admin Panel** (admin only)
-- Dashboard overview with revenue chart + top movies
-- Movies CRUD (add, edit, pause, delete)
-- Bookings management (approve, cancel)
-- Users management (ban/unban)
-- Revenue analytics (genre, city, transactions)
-- Offers/discount codes management
-- Site settings + maintenance toggles
+### Movies — TMDB Proxy (`/api/movies`)
+- `GET /api/movies/status` — Check TMDB configuration state
+- `GET /api/movies/genres` — Official TMDB genre list
+- `GET /api/movies/popular?page=` — Popular movies
+- `GET /api/movies/now-playing?page=` — Currently playing in theatres
+- `GET /api/movies/upcoming?page=` — Upcoming releases
+- `GET /api/movies/top-rated?page=` — Top-rated movies
+- `GET /api/movies/trending?window=week&page=` — Trending movies (`day` or `week`)
+- `GET /api/movies/search?query=&page=&year=` — Search full TMDB movie catalog
+- `GET /api/movies/discover?genre=&sort_by=&year=&min_rating=&page=` — Discover & filter movies
+- `GET /api/movies/:id` — Full movie details
+- `GET /api/movies/:id/credits` — Cast, directors, and writers
+- `GET /api/movies/:id/videos` — Trailers & videos (highlights official YouTube trailer)
+- `GET /api/movies/:id/similar?page=` — Similar movies
+- `GET /api/movies/:id/recommendations?page=` — Recommended movies
+
+### Favourites (`/api/favourites`) *(auth required)*
+- `GET /api/favourites` — List user's saved favourites
+- `GET /api/favourites/check/:movieId` — Check if a movie is saved
+- `POST /api/favourites` — Save a movie to MongoDB
+- `DELETE /api/favourites/:movieId` — Remove a movie from favourites
+
+### Ticket Bookings (`/api/bookings`)
+- `GET /api/bookings/cinemas?city=` — Demonstration venues, dates, seat layout & active promo codes
+- `GET /api/bookings/seats?movieId=&cinemaId=&date=&showtime=` — Live occupied seats & row pricing
+- `POST /api/bookings/validate-promo` *(auth)* — Validate promo code against subtotal
+- `POST /api/bookings` *(auth)* — Create booking, lock seats (prevents double-booking), generate `bookingRef`
+- `GET /api/bookings/my?status=` *(auth)* — Logged-in user's booking history
+- `GET /api/bookings/:id` *(auth, owner/admin)* — Get single booking details
+- `PATCH /api/bookings/:id/cancel` *(auth, owner/admin)* — Cancel booking and release seats
+
+### User Profile (`/api/users`) *(auth required)*
+- `GET /api/users/profile` — Profile details & aggregated booking/favourite stats
+- `PUT /api/users/profile` — Update name, email, phone, and city
+- `PUT /api/users/password` — Verify current password and update bcrypt hash
+- `PUT /api/users/preferences` — Save notification preferences
+
+### Admin (`/api/admin`) *(admin role required)*
+- `GET /api/admin/overview` — Aggregated revenue, tickets, users, top movies & city breakdown
+- `GET /api/admin/bookings?search=&status=` — View/filter all customer bookings
+- `PATCH /api/admin/bookings/:id/status` — Confirm or cancel a booking
+- `GET /api/admin/users?search=&status=` — View/filter all users with spend & booking counts
+- `PATCH /api/admin/users/:id/status` — Ban or unban a user
+- `GET /api/admin/offers` — List promo offers
+- `POST /api/admin/offers` — Create promo offer
+- `PATCH /api/admin/offers/:id/toggle` — Pause or activate offer
+- `DELETE /api/admin/offers/:id` — Delete offer
 
 ---
 
-## 🔒 Auth Flow
-
-1. User submits login form → POST `/login`
-2. Server validates credentials → returns `{ id, name, email, role }`
-3. Frontend stores user in `localStorage` as `cineverse_user`
-4. `auth.js` provides `getUser()`, `requireAuth()`, `requireAdmin()` guards
-5. Dashboard pages call the guard on load → redirect if not authenticated
-6. Logout clears localStorage and redirects to index.html
+## ⚠️ Demonstration Scope Notes
+- **Ticket Booking & Payments**: Cinemas, showtimes, and seat prices are configurable demonstration inventory in `backend/config/cinemas.js`. Seat locks, double-booking prevention, and booking references are fully persisted in MongoDB, but no real-world theatre ticketing API or payment gateway is charged.
+- **TMDB Live Data**: Movie listings, posters, trailers, cast, and search activate automatically as soon as you add `TMDB_READ_ACCESS_TOKEN` or `TMDB_API_KEY` to `.env` and restart the server.

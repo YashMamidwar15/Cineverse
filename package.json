@@ -1,19 +1,27 @@
 {
   "name": "cineverse",
   "version": "1.0.0",
-  "description": "CineVerse — Full-stack movie booking platform",
-  "main": "server.js",
+  "description": "CineVerse — Complete Movie Discovery & Ticket Booking Platform",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js"
   },
-  "keywords": ["movies", "booking", "cinema"],
+  "keywords": [
+    "movies",
+    "booking",
+    "cinema"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.2.1"
   }
 }

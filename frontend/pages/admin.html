@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — CineVerse</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/movie.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body data-page="admin">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section class="page-hero-compact">
+      <div class="container">
+        <h1>CineVerse Admin Panel</h1>
+        <p>Live platform metrics, customer bookings, user moderation, and promo offers synced with MongoDB.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-card-label">Confirmed Revenue</div>
+            <div class="stat-card-value" id="admRevenue">₹0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Tickets Sold</div>
+            <div class="stat-card-value" id="admTickets">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Registered Users</div>
+            <div class="stat-card-value" id="admUsers">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Saved Favourites</div>
+            <div class="stat-card-value" id="admFavourites">0</div>
+          </div>
+        </div>
+
+        <div class="dash-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-admin-tab="overview">Overview</button>
+          <button type="button" class="tab-btn" data-admin-tab="bookings">All Bookings</button>
+          <button type="button" class="tab-btn" data-admin-tab="users">Users</button>
+          <button type="button" class="tab-btn" data-admin-tab="offers">Promo Offers</button>
+        </div>
+
+        <!-- Overview -->
+        <div class="dash-panel active" id="admin-overview">
+          <div class="settings-two-col">
+            <div class="panel">
+              <div class="panel-title">Top Booked Movies</div>
+              <div id="admTopMovies"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title">Revenue by City</div>
+              <div id="admCityRevenue"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bookings -->
+        <div class="dash-panel" id="admin-bookings">
+          <div class="filter-controls" style="margin-bottom:16px;">
+            <input type="search" id="admBookingSearch" class="form-input" placeholder="Search booking ref, user, movie..." style="flex:1;min-width:220px;" />
+            <select id="admBookingStatus" class="form-select">
+              <option value="all">All Statuses</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="panel table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Customer</th>
+                  <th>Movie</th>
+                  <th>Cinema</th>
+                  <th>Date &amp; Time</th>
+                  <th>Seats</th>
+                  <th>Amount</th>
+                  <th>Status &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admBookingsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Users -->
+        <div class="dash-panel" id="admin-users">
+          <div class="filter-controls" style="margin-bottom:16px;">
+            <input type="search" id="admUserSearch" class="form-input" placeholder="Search users by name or email..." style="flex:1;min-width:220px;" />
+            <select id="admUserStatus" class="form-select">
+              <option value="all">All Users</option>
+              <option value="active">Active</option>
+              <option value="banned">Banned</option>
+            </select>
+          </div>
+          <div class="panel table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>City</th>
+                  <th>Bookings</th>
+                  <th>Total Spent</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admUsersBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Offers -->
+        <div class="dash-panel" id="admin-offers">
+          <div class="settings-two-col">
+            <div class="panel">
+              <div class="panel-title">Create Promo Offer</div>
+              <form id="createOfferForm">
+                <div class="form-group">
+                  <label class="form-label" for="offerTitle">Title</label>
+                  <input type="text" id="offerTitle" class="form-input" placeholder="Weekend Special" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="offerCode">Promo Code</label>
+                  <input type="text" id="offerCode" class="form-input" placeholder="WEEKEND25" style="text-transform:uppercase;" required />
+                </div>
+                <div class="filter-controls" style="margin-bottom:16px;">
+                  <select id="offerType" class="form-select">
+                    <option value="percent">Percentage (%)</option>
+                    <option value="flat">Flat Amount (₹)</option>
+                  </select>
+                  <input type="number" id="offerValue" class="form-input" placeholder="Value (e.g. 20)" min="1" required />
+                </div>
+                <div class="filter-controls" style="margin-bottom:16px;">
+                  <input type="number" id="offerMin" class="form-input" placeholder="Min Subtotal (₹)" min="0" value="0" />
+                  <input type="date" id="offerExpiry" class="form-input" required />
+                </div>
+                <button type="submit" class="btn btn-primary">Create Offer</button>
+              </form>
+            </div>
+
+            <div class="panel table-wrap">
+              <div class="panel-title">Active &amp; Paused Offers</div>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Code</th>
+                    <th>Discount</th>
+                    <th>Min Spend</th>
+                    <th>Expiry</th>
+                    <th>Uses</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admOffersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/search.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

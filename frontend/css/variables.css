@@ -1,0 +1,70 @@
+/* ============================================================
+   CineVerse — Design System Variables
+   Palette extracted from provided reference:
+   - Cream Yellow:        #fdbf68
+   - Grayish Lavender-B:  #c0a9b3
+   - Cotinga Purple:      #501345
+   - Slate Color:         #34454c
+   ============================================================ */
+
+:root {
+  /* Core Brand Palette */
+  --cream: #fdbf68;
+  --cream-hover: #f5ae4b;
+  --cream-soft: rgba(253, 191, 104, 0.14);
+  --cream-border: rgba(253, 191, 104, 0.35);
+
+  --lavender: #c0a9b3;
+  --lavender-soft: rgba(192, 169, 179, 0.14);
+  --lavender-border: rgba(192, 169, 179, 0.22);
+
+  --purple: #501345;
+  --purple-dark: #380c30;
+  --purple-light: #6d1d5f;
+  --purple-soft: rgba(80, 19, 69, 0.45);
+
+  --slate: #34454c;
+  --slate-light: #41555e;
+  --slate-dark: #253339;
+
+  /* Harmonious Canvas & Surfaces */
+  --bg-base: #141d21;
+  --bg-elevated: #1c272c;
+  --surface: #27353b;
+  --surface-strong: #34454c;
+  --surface-hover: #3d5159;
+
+  /* Typography & Contrast */
+  --text-primary: #f6f2f4;
+  --text-secondary: #c0a9b3;
+  --text-muted: #98868f;
+  --text-on-cream: #220d1e;
+
+  /* Semantic Status */
+  --success: #55c595;
+  --success-soft: rgba(85, 197, 149, 0.15);
+  --danger: #e56b7d;
+  --danger-soft: rgba(229, 107, 125, 0.16);
+  --warning: #fdbf68;
+
+  /* Borders, Radius, Shadows */
+  --border: rgba(192, 169, 179, 0.16);
+  --border-strong: rgba(192, 169, 179, 0.3);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 4px 16px rgba(9, 14, 17, 0.28);
+  --shadow-md: 0 12px 32px rgba(9, 14, 17, 0.42);
+  --shadow-lg: 0 24px 56px rgba(9, 14, 17, 0.58);
+
+  /* Layout */
+  --container-max: 1280px;
+  --nav-height: 72px;
+
+  /* Typography Families */
+  --font-brand: 'Bebas Neue', cursive, sans-serif;
+  --font-heading: 'Outfit', 'DM Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+}

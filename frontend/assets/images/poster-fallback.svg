@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 750">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#501345"/>
+      <stop offset="55%" stop-color="#28363c"/>
+      <stop offset="100%" stop-color="#34454c"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="750" fill="url(#bg)"/>
+  <rect x="28" y="28" width="444" height="694" rx="16" fill="none" stroke="#c0a9b3" stroke-opacity="0.25" stroke-width="2"/>
+  <circle cx="250" cy="325" r="58" fill="#501345" stroke="#fdbf68" stroke-width="3"/>
+  <polygon points="236,300 236,350 278,325" fill="#fdbf68"/>
+  <text x="250" y="445" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="700" fill="#f6f2f4" letter-spacing="3">CINEVERSE</text>
+  <text x="250" y="478" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#c0a9b3">Poster Unavailable</text>
+</svg>

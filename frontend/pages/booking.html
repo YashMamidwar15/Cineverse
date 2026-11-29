@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book Tickets — CineVerse</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/movie.css" />
+  <link rel="stylesheet" href="/css/responsive.css" />
+</head>
+<body data-page="booking">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section class="page-hero-compact">
+      <div class="container">
+        <h1>Book Your Tickets</h1>
+        <p>Select a cinema, showtime, and seats with live MongoDB double-booking protection.</p>
+      </div>
+    </section>
+
+    <div class="container" style="padding-top: 24px;">
+      <div class="demo-banner" role="note">
+        <span>ℹ️</span>
+        <div>
+          <strong>Demonstration Booking System:</strong> Uses configurable sample cinemas and showtimes. Seat locks and booking references are saved in MongoDB, without processing real-world payments or external theatre tickets.
+        </div>
+      </div>
+
+      <!-- Confirmation Ticket (shown after booking) -->
+      <div id="bookingConfirmation" style="display:none;"></div>
+
+      <!-- Booking Workspace -->
+      <div id="bookingWorkspace" class="booking-layout">
+        <div>
+          <!-- Selected Movie / Picker -->
+          <div class="panel">
+            <div class="panel-title">1. Selected Movie</div>
+            <div id="selectedMovieSlot"></div>
+
+            <div id="moviePickerPanel" style="display:none;margin-top:14px;">
+              <div class="form-group">
+                <label class="form-label" for="bookingMovieSearch">Search TMDB Movie to Book</label>
+                <input type="search" id="bookingMovieSearch" class="form-input" placeholder="Type a movie title (e.g. Inception)..." />
+              </div>
+              <div class="cinema-grid" id="bookingMovieResults"></div>
+            </div>
+          </div>
+
+          <!-- Cinema, Date & Showtime -->
+          <div class="panel">
+            <div class="panel-title">2. Choose Cinema, Date &amp; Showtime</div>
+
+            <div class="form-group">
+              <div class="form-label">Filter by City</div>
+              <div class="category-tabs" id="citySelector"></div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">Select Venue</div>
+              <div class="cinema-grid" id="cinemaList"></div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">Select Date</div>
+              <div class="pill-selector" id="dateSelector"></div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <div class="form-label">Select Showtime</div>
+              <div class="pill-selector" id="showtimeSelector"></div>
+            </div>
+          </div>
+
+          <!-- Interactive Seat Map -->
+          <div class="panel">
+            <div class="panel-title">
+              <span>3. Select Seats</span>
+              <span id="seatsAvailabilityText" style="font-size:0.82rem;font-weight:600;color:var(--cream);"></span>
+            </div>
+
+            <div class="screen-bar"></div>
+            <div class="screen-label">All Eyes This Way — Screen</div>
+
+            <div class="seat-map-scroll">
+              <div class="seat-map" id="seatMapContainer"></div>
+            </div>
+
+            <div class="seat-legend">
+              <span class="legend-item"><span class="legend-swatch"></span> Available</span>
+              <span class="legend-item"><span class="legend-swatch vip"></span> VIP Recliner</span>
+              <span class="legend-item"><span class="legend-swatch selected"></span> Selected</span>
+              <span class="legend-item"><span class="legend-swatch occupied"></span> Booked</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Booking Summary -->
+        <aside class="panel summary-sticky">
+          <div class="panel-title">Booking Summary</div>
+
+          <div class="summary-line"><span>Movie</span><strong id="sumMovie">Not selected</strong></div>
+          <div class="summary-line"><span>Cinema</span><strong id="sumCinema">Not selected</strong></div>
+          <div class="summary-line"><span>Show</span><strong id="sumDateTime">Not selected</strong></div>
+          <div class="summary-line"><span>Seats</span><strong id="sumSeats">None selected</strong></div>
+
+          <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:14px;">
+            <div class="summary-line"><span>Ticket Subtotal</span><strong id="sumSubtotal">₹0</strong></div>
+            <div class="summary-line"><span>Convenience Fee</span><strong id="sumFee">₹0</strong></div>
+            <div class="summary-line" id="sumDiscountRow" style="display:none;color:var(--success);">
+              <span>Promo Discount</span><strong id="sumDiscount" style="color:var(--success);">-₹0</strong>
+            </div>
+          </div>
+
+          <div class="promo-row">
+            <input type="text" id="promoInput" class="form-input" placeholder="Promo code" aria-label="Promo code" />
+            <button type="button" class="btn btn-brand btn-sm" id="applyPromoBtn">Apply</button>
+          </div>
+          <div id="promoStatus" style="font-size:0.8rem;margin-bottom:8px;"></div>
+          <div id="availableOffersHint" style="margin-bottom:10px;"></div>
+
+          <div class="summary-total">
+            <span>Total</span>
+            <span class="amount" id="sumTotal">₹0</span>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="confirmBookingBtn" style="margin-top:18px;" disabled>
+            Confirm Demo Booking
+          </button>
+          <p style="font-size:0.76rem;color:var(--text-muted);text-align:center;margin-top:10px;">
+            Demo mode — no real payment is charged.
+          </p>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/search.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/booking.js"></script>
+</body>
+</html>
