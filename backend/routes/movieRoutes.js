@@ -6,6 +6,7 @@ const router = express.Router();
 // Static routes MUST be registered before /:id
 router.get("/status", movieController.getTmdbStatus);
 router.get("/genres", movieController.getGenres);
+router.get("/now-showing", movieController.getNowShowing);
 router.get("/popular", movieController.getPopular);
 router.get("/now-playing", movieController.getNowPlaying);
 router.get("/upcoming", movieController.getUpcoming);

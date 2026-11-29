@@ -13,11 +13,16 @@ function signToken(userId, role) {
   });
 }
 
+function isSecureCookieEnv() {
+  return process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+}
+
 function setAuthCookie(res, token) {
   res.cookie(JWT_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecureCookieEnv(),
+    path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000
   });
 }
@@ -26,7 +31,8 @@ function clearAuthCookie(res) {
   res.clearCookie(JWT_COOKIE_NAME, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production"
+    secure: isSecureCookieEnv(),
+    path: "/"
   });
 }
 

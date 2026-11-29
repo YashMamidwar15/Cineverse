@@ -88,7 +88,9 @@
           posterPath: f.posterPath,
           posterUrl: f.posterUrl,
           releaseYear: f.releaseYear,
-          voteAverage: f.voteAverage
+          voteAverage: f.voteAverage,
+          isBookable: f.isBookable,
+          bookingStatus: f.bookingStatus
         };
         const card = CineUI.buildMovieCard(movieObj, {
           onFavouriteChanged: (isNowFav) => {

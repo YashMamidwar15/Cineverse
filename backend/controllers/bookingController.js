@@ -1,8 +1,16 @@
 const Booking = require("../models/Booking");
 const Offer = require("../models/Offer");
 const Movie = require("../models/Movie");
-const { CINEMAS, SEAT_LAYOUT, getCinemaById, getAllValidSeatMap, getAvailableDates } = require("../config/cinemas");
+const {
+  CINEMAS,
+  SEAT_LAYOUT,
+  getCinemaById,
+  getConfiguredCinemasForMovie,
+  getAllValidSeatMap,
+  getAvailableDates
+} = require("../config/cinemas");
 const { buildImageUrl } = require("../config/tmdb");
+const availabilityService = require("../services/availabilityService");
 const { generateBookingRef } = require("../utils/bookingRef");
 const { isPositiveInt, isValidDateString, sanitizeString } = require("../utils/validators");
 
@@ -66,9 +74,30 @@ async function evaluatePromoCode(code, subtotal) {
 async function getCinemas(req, res, next) {
   try {
     const cityFilter = sanitizeString(req.query.city, 60).toLowerCase();
+    const movieIdParam = req.query.movieId;
+
+    let eligible = true;
+    let bookingStatus = "now_showing";
+    let eligibilityMessage = "";
+    let pool = CINEMAS.filter((c) => c.enabled !== false && Array.isArray(c.showtimes) && c.showtimes.length > 0);
+
+    if (movieIdParam !== undefined && movieIdParam !== "") {
+      const movieId = Number(movieIdParam);
+      if (!isPositiveInt(movieId)) {
+        return res.status(400).json({ message: "Valid movieId is required." });
+      }
+      const check = await availabilityService.validateBookingEligibilityByMovieId(movieId, {
+        forceRefresh: req.query.refresh === "true" || req.query.refresh === "1"
+      });
+      eligible = check.bookable;
+      bookingStatus = check.status;
+      eligibilityMessage = check.bookable ? check.message : availabilityService.BOOKING_UNAVAILABLE_MESSAGE;
+      pool = check.bookable ? check.cinemas : [];
+    }
+
     const cinemas = cityFilter
-      ? CINEMAS.filter((c) => c.city.toLowerCase() === cityFilter)
-      : CINEMAS;
+      ? pool.filter((c) => c.city.toLowerCase() === cityFilter)
+      : pool;
 
     const activeOffers = await Offer.find({
       status: "active",
@@ -81,7 +110,10 @@ async function getCinemas(req, res, next) {
       isDemoSystem: true,
       demoNotice:
         "Demonstration booking system using configurable sample cinemas and showtimes. Bookings are stored in MongoDB without real cinema ticketing or payment processing.",
-      cities: [...new Set(CINEMAS.map((c) => c.city))],
+      eligible,
+      bookingStatus,
+      eligibilityMessage,
+      cities: [...new Set(pool.map((c) => c.city))],
       dates: getAvailableDates(7),
       seatLayout: SEAT_LAYOUT,
       cinemas,
@@ -102,9 +134,24 @@ async function getOccupiedSeats(req, res, next) {
     if (!isPositiveInt(movieId)) {
       return res.status(400).json({ message: "Valid movieId is required." });
     }
-    const cinema = getCinemaById(cinemaId);
+
+    // Independent backend eligibility validation
+    const eligibility = await availabilityService.validateBookingEligibilityByMovieId(movieId);
+    if (!eligibility.bookable) {
+      return res.status(400).json({
+        error: "MOVIE_NOT_BOOKABLE",
+        bookingStatus: eligibility.status,
+        message: availabilityService.BOOKING_UNAVAILABLE_MESSAGE,
+        reason: eligibility.message
+      });
+    }
+
+    const cinema = eligibility.cinemas.find((c) => c.id === cinemaId) || null;
     if (!cinema) {
-      return res.status(400).json({ message: "Valid cinemaId is required." });
+      return res.status(400).json({
+        error: "CINEMA_UNAVAILABLE",
+        message: "Selected cinema does not have configured showtimes for this movie."
+      });
     }
     if (!isValidDateString(date)) {
       return res.status(400).json({ message: "Valid date (YYYY-MM-DD) is required." });
@@ -179,21 +226,44 @@ async function validatePromo(req, res, next) {
 async function createBooking(req, res, next) {
   try {
     const movieId = Number(req.body.movieId);
-    const movieTitle = sanitizeString(req.body.movieTitle, 200);
-    const moviePoster = typeof req.body.moviePoster === "string" ? req.body.moviePoster.trim() : null;
+    const requestedTitle = sanitizeString(req.body.movieTitle, 200);
+    const requestedPoster = typeof req.body.moviePoster === "string" ? req.body.moviePoster.trim() : null;
     const cinemaId = sanitizeString(req.body.cinemaId, 60);
     const date = sanitizeString(req.body.date, 20);
     const showtime = sanitizeString(req.body.showtime, 20);
     const rawSeats = Array.isArray(req.body.seats) ? req.body.seats : [];
     const promoCodeInput = sanitizeString(req.body.promoCode, 30);
 
-    if (!isPositiveInt(movieId) || !movieTitle) {
-      return res.status(400).json({ message: "Valid movieId and movieTitle are required." });
+    if (!isPositiveInt(movieId)) {
+      return res.status(400).json({ message: "A valid movieId is required." });
     }
 
-    const cinema = getCinemaById(cinemaId);
-    if (!cinema) {
-      return res.status(400).json({ message: "Please select a valid cinema." });
+    // Strict independent backend theatrical availability check (never trust frontend!)
+    const eligibility = await availabilityService.validateBookingEligibilityByMovieId(movieId);
+    if (!eligibility.bookable) {
+      return res.status(400).json({
+        error: "MOVIE_NOT_BOOKABLE",
+        bookingStatus: eligibility.status,
+        message: availabilityService.BOOKING_UNAVAILABLE_MESSAGE,
+        reason: eligibility.message
+      });
+    }
+
+    const movieTitle = eligibility.movie?.title || requestedTitle;
+    const moviePoster = eligibility.movie?.posterPath || requestedPoster;
+
+    if (!movieTitle) {
+      return res.status(400).json({ message: "Movie title is required." });
+    }
+
+    // Confirm chosen cinema is enabled AND configured for this specific movie
+    const configuredCinemas = getConfiguredCinemasForMovie(movieId);
+    const cinema = configuredCinemas.find((c) => c.id === cinemaId) || null;
+    if (!cinema || !getCinemaById(cinemaId)) {
+      return res.status(400).json({
+        error: "CINEMA_UNAVAILABLE",
+        message: "Selected cinema is not configured for this movie."
+      });
     }
 
     if (!isValidDateString(date)) {

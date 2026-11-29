@@ -2,7 +2,12 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Offer = require("../models/Offer");
 
+let cachedConnection = null;
+let cachedPromise = null;
+let seededThisProcess = false;
+
 async function seedInitialData() {
+  if (seededThisProcess) return;
   try {
     // Seed demo accounts only if they do not already exist (preserves existing DB data)
     const demoUsers = [
@@ -69,24 +74,44 @@ async function seedInitialData() {
       ]);
       console.log("🌱 Seeded default demonstration promo offers");
     }
+
+    seededThisProcess = true;
   } catch (err) {
     console.error("⚠️ Seed warning:", err.message);
   }
 }
 
 async function connectDB() {
-  const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/cineverse";
-  try {
-    const conn = await mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 5000
-    });
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
-    await seedInitialData();
-    return conn;
-  } catch (err) {
-    console.error(`❌ MongoDB Connection Error: ${err.message}`);
-    throw err;
+  // Reuse active connection across warm Vercel serverless invocations
+  if (cachedConnection && mongoose.connection.readyState === 1) {
+    return cachedConnection;
   }
+
+  if (cachedPromise) {
+    return cachedPromise;
+  }
+
+  const uri = process.env.MONGODB_URI || "mongodb://localhost:27017/cineverse";
+
+  cachedPromise = mongoose
+    .connect(uri, {
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 10
+    })
+    .then(async (conn) => {
+      cachedConnection = conn;
+      console.log(`✅ MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`);
+      await seedInitialData();
+      return conn;
+    })
+    .catch((err) => {
+      cachedPromise = null;
+      cachedConnection = null;
+      console.error(`❌ MongoDB Connection Error: ${err.message}`);
+      throw err;
+    });
+
+  return cachedPromise;
 }
 
 module.exports = { connectDB };

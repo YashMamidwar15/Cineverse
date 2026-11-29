@@ -1,11 +1,13 @@
 /* ============================================================
    CineVerse — Ticket Booking & Interactive Seat Selection
-   Demonstration booking system backed by MongoDB seat locks.
+   Strictly restricted to movies currently showing in theatres
+   with configured CineVerse demonstration cinemas & showtimes.
    ============================================================ */
 
 (function () {
   const state = {
     movie: null,
+    nowShowingList: [],
     cinemas: [],
     cities: [],
     dates: [],
@@ -26,6 +28,27 @@
     let sum = 0;
     for (const s of state.selectedSeats.values()) sum += s.price;
     return sum;
+  }
+
+  function showUnavailableState({ title, message, movieId, bookingStatus }) {
+    const workspace = document.getElementById("bookingWorkspace");
+    const confirmWrap = document.getElementById("bookingConfirmation");
+    if (workspace) workspace.style.display = "none";
+    if (!confirmWrap) return;
+
+    const isUpcoming = bookingStatus === "upcoming";
+    confirmWrap.style.display = "block";
+    CineAPI.renderStateBox(confirmWrap, {
+      icon: isUpcoming ? "🗓️" : "🎬",
+      title: title || (isUpcoming ? "Coming Soon to Theatres" : "Booking Unavailable"),
+      desc: message || "This movie is currently not available for theatrical booking.",
+      actionHtml: `
+        <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+          <a class="btn btn-primary" href="/pages/movies.html?category=now-showing">Browse Now Showing</a>
+          ${movieId ? `<a class="btn btn-outline" href="/pages/movie-details.html?id=${movieId}">View Movie Details</a>` : ""}
+        </div>
+      `
+    });
   }
 
   function updateSummary() {
@@ -90,7 +113,7 @@
     const slot = document.getElementById("selectedMovieSlot");
     if (!slot) return;
     if (!state.movie) {
-      slot.innerHTML = `<p style="color:var(--lavender);font-size:0.9rem;">Select a movie below to begin booking.</p>`;
+      slot.innerHTML = `<p style="color:var(--lavender);font-size:0.9rem;">Select a currently playing movie below to reserve seats.</p>`;
       return;
     }
 
@@ -100,9 +123,10 @@
         <img class="booking-movie-thumb" src="${CineAPI.escapeHtml(poster)}" alt="${CineAPI.escapeHtml(state.movie.title)}"
           onerror="this.onerror=null;this.src='${CineAPI.POSTER_FALLBACK}'" />
         <div>
+          <span class="badge badge-success" style="margin-bottom:6px;">Now Showing</span>
           <h3 style="font-family:var(--font-heading);font-size:1.15rem;">${CineAPI.escapeHtml(state.movie.title)}</h3>
           <div style="font-size:0.84rem;color:var(--lavender);margin-top:4px;">
-            ${state.movie.releaseYear ? CineAPI.escapeHtml(state.movie.releaseYear) : ""}
+            ${state.movie.releaseDate ? CineAPI.escapeHtml(CineAPI.formatDate(state.movie.releaseDate)) : ""}
             ${state.movie.runtime ? ` · ${CineAPI.formatRuntime(state.movie.runtime)}` : ""}
             ${state.movie.voteAverage ? ` · ★ ${state.movie.voteAverage}` : ""}
           </div>
@@ -112,7 +136,34 @@
     `;
   }
 
-  async function initMoviePicker() {
+  async function loadCinemasForMovie(movieId) {
+    const qs = movieId ? `?movieId=${encodeURIComponent(movieId)}` : "";
+    const cinemaData = await CineAPI.apiRequest(`/api/bookings/cinemas${qs}`);
+
+    if (movieId && !cinemaData.eligible) {
+      return { eligible: false, cinemaData };
+    }
+
+    state.cinemas = cinemaData.cinemas || [];
+    state.cities = cinemaData.cities || [];
+    state.dates = cinemaData.dates || [];
+    state.offers = cinemaData.offers || [];
+    state.seatLayout = cinemaData.seatLayout || null;
+    state.selectedCity = "all";
+    state.selectedCinema = state.cinemas[0] || null;
+    state.selectedShowtime = state.selectedCinema?.showtimes?.[0] || null;
+    if (!state.selectedDate && state.dates.length > 0) {
+      state.selectedDate = state.dates[0];
+    }
+
+    renderCityTabs();
+    renderCinemas();
+    renderDates();
+    renderOffersHint();
+    return { eligible: state.cinemas.length > 0, cinemaData };
+  }
+
+  async function initNowShowingPicker() {
     const pickerWrap = document.getElementById("moviePickerPanel");
     const pickerInput = document.getElementById("bookingMovieSearch");
     const pickerResults = document.getElementById("bookingMovieResults");
@@ -122,42 +173,64 @@
 
     const renderOptions = (movies) => {
       if (!movies || movies.length === 0) {
-        pickerResults.innerHTML = `<p style="color:var(--lavender);font-size:0.88rem;">No movies found.</p>`;
+        pickerResults.innerHTML = `<p style="color:var(--lavender);font-size:0.88rem;">No currently playing movies match your filter.</p>`;
         return;
       }
       pickerResults.innerHTML = movies
-        .slice(0, 8)
+        .slice(0, 12)
         .map(
           (m) => `
-            <button type="button" class="cinema-option" data-pick-movie="${m.id}">
+            <button type="button" class="cinema-option ${state.movie?.id === m.id ? "selected" : ""}" data-pick-movie="${m.id}">
               <div class="cinema-name">${CineAPI.escapeHtml(m.title)}</div>
-              <div class="cinema-meta">${CineAPI.escapeHtml(m.releaseYear || "TBA")} · ★ ${m.voteAverage || "N/A"}</div>
+              <div class="cinema-meta">Released ${CineAPI.escapeHtml(CineAPI.formatDate(m.releaseDate))} · ★ ${m.voteAverage || "N/A"}</div>
             </button>
           `
         )
         .join("");
 
       pickerResults.querySelectorAll("[data-pick-movie]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const picked = movies.find((x) => String(x.id) === btn.dataset.pickMovie);
-          if (picked) {
-            state.movie = picked;
-            state.selectedSeats.clear();
-            state.appliedPromo = null;
-            renderSelectedMovieBanner();
-            window.history.replaceState({}, "", `/pages/booking.html?id=${picked.id}`);
-            if (state.selectedCinema && state.selectedDate && state.selectedShowtime) {
-              loadSeatsForScreening();
-            }
-            updateSummary();
+        btn.addEventListener("click", async () => {
+          const picked = state.nowShowingList.find((x) => String(x.id) === btn.dataset.pickMovie);
+          if (!picked) return;
+          state.movie = picked;
+          state.selectedSeats.clear();
+          state.appliedPromo = null;
+          renderSelectedMovieBanner();
+          renderOptions(
+            pickerInput?.value.trim()
+              ? state.nowShowingList.filter((m) =>
+                  m.title.toLowerCase().includes(pickerInput.value.trim().toLowerCase())
+                )
+              : state.nowShowingList
+          );
+          window.history.replaceState({}, "", `/pages/booking.html?id=${picked.id}`);
+          const { eligible, cinemaData } = await loadCinemasForMovie(picked.id);
+          if (!eligible) {
+            showUnavailableState({
+              title: picked.title,
+              message: cinemaData.eligibilityMessage,
+              movieId: picked.id,
+              bookingStatus: cinemaData.bookingStatus
+            });
+            return;
           }
+          await loadSeatsForScreening();
+          updateSummary();
         });
       });
     };
 
     try {
-      const nowPlaying = await CineAPI.apiRequest("/api/movies/now-playing?page=1");
-      renderOptions(nowPlaying.results || []);
+      const nowShowing = await CineAPI.apiRequest("/api/movies/now-showing?page=1&refresh=1");
+      state.nowShowingList = nowShowing.results || [];
+      if (state.nowShowingList.length === 0) {
+        showUnavailableState({
+          title: "No Movies Currently Showing",
+          message: "There are currently no eligible theatrical releases with configured showtimes."
+        });
+        return;
+      }
+      renderOptions(state.nowShowingList);
     } catch (err) {
       if (err.code === "TMDB_NOT_CONFIGURED") {
         CineAPI.renderTmdbNotice(pickerResults, err.message);
@@ -167,17 +240,13 @@
     }
 
     if (pickerInput) {
-      const debounced = CineAPI.debounce(async () => {
-        const q = pickerInput.value.trim();
-        if (q.length < 2) return;
-        try {
-          const res = await CineAPI.apiRequest(`/api/movies/search?query=${encodeURIComponent(q)}&page=1`);
-          renderOptions(res.results || []);
-        } catch (err) {
-          pickerResults.innerHTML = `<p style="color:var(--lavender);font-size:0.88rem;">${CineAPI.escapeHtml(err.message)}</p>`;
-        }
-      }, 320);
-      pickerInput.addEventListener("input", debounced);
+      pickerInput.addEventListener("input", () => {
+        const q = pickerInput.value.trim().toLowerCase();
+        const filtered = q
+          ? state.nowShowingList.filter((m) => m.title.toLowerCase().includes(q))
+          : state.nowShowingList;
+        renderOptions(filtered);
+      });
     }
   }
 
@@ -216,6 +285,12 @@
     if (!state.selectedCinema || !filtered.some((c) => c.id === state.selectedCinema.id)) {
       state.selectedCinema = filtered[0] || null;
       state.selectedShowtime = state.selectedCinema?.showtimes?.[0] || null;
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<p style="color:var(--lavender);font-size:0.88rem;">No cinemas available in this city.</p>`;
+      renderShowtimes();
+      return;
     }
 
     listEl.innerHTML = filtered
@@ -278,11 +353,16 @@
 
   function renderShowtimes() {
     const wrap = document.getElementById("showtimeSelector");
-    if (!wrap || !state.selectedCinema) return;
+    if (!wrap) return;
 
-    const times = state.selectedCinema.showtimes || [];
+    const times = state.selectedCinema?.showtimes || [];
     if (!times.includes(state.selectedShowtime)) {
       state.selectedShowtime = times[0] || null;
+    }
+
+    if (times.length === 0) {
+      wrap.innerHTML = `<p style="color:var(--lavender);font-size:0.86rem;">No showtimes configured.</p>`;
+      return;
     }
 
     wrap.innerHTML = times
@@ -313,7 +393,7 @@
     if (!mapContainer) return;
 
     if (!state.movie || !state.selectedCinema || !state.selectedDate || !state.selectedShowtime) {
-      mapContainer.innerHTML = `<p style="color:var(--lavender);text-align:center;padding:24px;">Choose a movie, cinema, date, and showtime to view seat availability.</p>`;
+      mapContainer.innerHTML = `<p style="color:var(--lavender);text-align:center;padding:24px;">Choose a Now Showing movie, cinema, date, and showtime to view seat availability.</p>`;
       return;
     }
 
@@ -331,7 +411,6 @@
       state.rows = data.rows || [];
       state.convenienceFeePerSeat = data.convenienceFeePerSeat ?? 25;
 
-      // Remove any previously selected seats that are now occupied
       for (const code of [...state.selectedSeats.keys()]) {
         if (state.occupiedSeats.has(code)) {
           state.selectedSeats.delete(code);
@@ -344,6 +423,15 @@
       renderSeatMap();
       updateSummary();
     } catch (err) {
+      if (err.code === "MOVIE_NOT_BOOKABLE") {
+        showUnavailableState({
+          title: state.movie?.title,
+          message: err.message,
+          movieId: state.movie?.id,
+          bookingStatus: err.data?.bookingStatus
+        });
+        return;
+      }
       mapContainer.innerHTML = `<p style="color:var(--danger);text-align:center;padding:24px;">${CineAPI.escapeHtml(err.message)}</p>`;
     }
   }
@@ -415,7 +503,6 @@
           state.selectedSeats.set(code, { seat: code, tier, price });
         }
 
-        // Re-validate promo if seats changed
         if (state.appliedPromo) {
           state.appliedPromo = null;
           const promoMsg = document.getElementById("promoStatus");
@@ -496,7 +583,7 @@
 
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;">
           <a class="btn btn-primary" href="/pages/profile.html">View Booking History</a>
-          <a class="btn btn-outline" href="/pages/movies.html">Browse More Movies</a>
+          <a class="btn btn-outline" href="/pages/movies.html?category=now-showing">Browse Now Showing</a>
         </div>
       </div>
     `;
@@ -543,6 +630,15 @@
       renderConfirmationTicket(data.booking);
     } catch (err) {
       CineAPI.showToast(err.message || "Booking failed.", "error");
+      if (err.code === "MOVIE_NOT_BOOKABLE") {
+        showUnavailableState({
+          title: state.movie?.title,
+          message: err.message,
+          movieId: state.movie?.id,
+          bookingStatus: err.data?.bookingStatus
+        });
+        return;
+      }
       if (err.code === "SEATS_UNAVAILABLE" || err.status === 409) {
         await loadSeatsForScreening();
       }
@@ -578,41 +674,54 @@
     const params = new URLSearchParams(window.location.search);
     const movieId = params.get("id");
 
-    try {
-      const cinemaData = await CineAPI.apiRequest("/api/bookings/cinemas");
-      state.cinemas = cinemaData.cinemas || [];
-      state.cities = cinemaData.cities || [];
-      state.dates = cinemaData.dates || [];
-      state.offers = cinemaData.offers || [];
-      state.seatLayout = cinemaData.seatLayout || null;
-
-      renderCityTabs();
-      renderCinemas();
-      renderDates();
-      renderOffersHint();
-    } catch (err) {
-      CineAPI.showToast(`Could not load cinemas: ${err.message}`, "error");
-    }
+    document.getElementById("applyPromoBtn")?.addEventListener("click", handleApplyPromo);
+    document.getElementById("confirmBookingBtn")?.addEventListener("click", handleConfirmBooking);
 
     if (movieId && /^\d+$/.test(movieId)) {
       try {
-        state.movie = await CineAPI.apiRequest(`/api/movies/${movieId}`);
+        const [movie, cinemaResult] = await Promise.all([
+          CineAPI.apiRequest(`/api/movies/${movieId}`),
+          loadCinemasForMovie(movieId)
+        ]);
+
+        if (!movie.isBookable || !cinemaResult.eligible) {
+          showUnavailableState({
+            title: movie.title,
+            message:
+              movie.bookingStatus === "upcoming"
+                ? `Coming Soon (${CineAPI.formatDate(movie.releaseDate)}). This movie is currently not available for theatrical booking.`
+                : cinemaResult.cinemaData?.eligibilityMessage ||
+                  movie.bookingMessage ||
+                  "This movie is currently not available for theatrical booking.",
+            movieId: movie.id,
+            bookingStatus: movie.bookingStatus
+          });
+          return;
+        }
+
+        state.movie = movie;
         renderSelectedMovieBanner();
         await loadSeatsForScreening();
       } catch (err) {
         const slot = document.getElementById("selectedMovieSlot");
         if (err.code === "TMDB_NOT_CONFIGURED") {
           CineAPI.renderTmdbNotice(slot, err.message);
-        } else if (slot) {
-          slot.innerHTML = `<p style="color:var(--danger);">${CineAPI.escapeHtml(err.message)}</p>`;
+        } else {
+          showUnavailableState({
+            title: "Booking Unavailable",
+            message: err.message
+          });
         }
       }
     } else {
-      await initMoviePicker();
+      try {
+        await loadCinemasForMovie(null);
+      } catch (err) {
+        CineAPI.showToast(`Could not load cinemas: ${err.message}`, "error");
+      }
+      await initNowShowingPicker();
     }
 
-    document.getElementById("applyPromoBtn")?.addEventListener("click", handleApplyPromo);
-    document.getElementById("confirmBookingBtn")?.addEventListener("click", handleConfirmBooking);
     updateSummary();
   }
 

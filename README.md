@@ -157,17 +157,18 @@ Seeded demonstration promo codes: `WELCOME20` (20% off, min ₹200), `COUPLE100`
 - `POST /api/auth/logout` — Clear auth cookie
 - `GET /api/auth/me` *(auth)* — Return current authenticated user
 
-### Movies — TMDB Proxy (`/api/movies`)
+### Movies — TMDB Proxy & Theatrical Availability (`/api/movies`)
 - `GET /api/movies/status` — Check TMDB configuration state
 - `GET /api/movies/genres` — Official TMDB genre list
-- `GET /api/movies/popular?page=` — Popular movies
-- `GET /api/movies/now-playing?page=` — Currently playing in theatres
-- `GET /api/movies/upcoming?page=` — Upcoming releases
-- `GET /api/movies/top-rated?page=` — Top-rated movies
+- `GET /api/movies/now-showing?page=&refresh=` — **Strictly bookable** movies currently running in theatres (validated via TMDB `/movie/now_playing`, release date `<= today`, and configured CineVerse cinema/showtime availability)
+- `GET /api/movies/popular?page=` — Popular movies (annotated with live booking availability)
+- `GET /api/movies/now-playing?page=` — Alias for `/api/movies/now-showing`
+- `GET /api/movies/upcoming?page=` — Upcoming releases (marked `upcoming` / Coming Soon; not bookable)
+- `GET /api/movies/top-rated?page=` — Top-rated movies (annotated with live booking availability)
 - `GET /api/movies/trending?window=week&page=` — Trending movies (`day` or `week`)
 - `GET /api/movies/search?query=&page=&year=` — Search full TMDB movie catalog
 - `GET /api/movies/discover?genre=&sort_by=&year=&min_rating=&page=` — Discover & filter movies
-- `GET /api/movies/:id` — Full movie details
+- `GET /api/movies/:id?full=true` — Full movie details with live booking eligibility (`isBookable`, `bookingStatus`)
 - `GET /api/movies/:id/credits` — Cast, directors, and writers
 - `GET /api/movies/:id/videos` — Trailers & videos (highlights official YouTube trailer)
 - `GET /api/movies/:id/similar?page=` — Similar movies
@@ -204,6 +205,31 @@ Seeded demonstration promo codes: `WELCOME20` (20% off, min ₹200), `COUPLE100`
 - `POST /api/admin/offers` — Create promo offer
 - `PATCH /api/admin/offers/:id/toggle` — Pause or activate offer
 - `DELETE /api/admin/offers/:id` — Delete offer
+
+---
+
+## ☁️ Deploying on Vercel (Full-Stack Serverless)
+
+CineVerse is pre-configured to deploy **both frontend and Express backend together on Vercel** using `vercel.json` (Edge CDN for `/frontend`) and `api/index.js` (Serverless Function for `/api/*`).
+
+### 1. MongoDB Atlas Network Access
+In MongoDB Atlas → **Network Access** → **Add IP Address** → select **Allow Access from Anywhere (`0.0.0.0/0`)** so Vercel's dynamic serverless IPs can connect.
+
+### 2. Import into Vercel
+1. Push your repository to GitHub.
+2. Go to [vercel.com/new](https://vercel.com/new) and import your `Cineverse` repo.
+3. Leave Framework Preset as **Other** (`vercel.json` automatically configures `outputDirectory: "frontend"` and routes `/api/*` to `api/index.js`).
+
+### 3. Add Environment Variables in Vercel Project Settings
+Add the following in **Settings → Environment Variables**:
+- `NODE_ENV` = `production`
+- `MONGODB_URI` = your MongoDB Atlas connection string
+- `JWT_SECRET` = a strong random secret (32+ chars)
+- `JWT_EXPIRES_IN` = `7d`
+- `TMDB_READ_ACCESS_TOKEN` = your TMDB v4 Read Access Token (or `TMDB_API_KEY`)
+- `TMDB_BASE_URL` = `https://api.themoviedb.org/3`
+- `TMDB_IMAGE_BASE_URL` = `https://image.tmdb.org/t/p`
+- `CORS_ORIGIN` = your deployed Vercel URL with **no trailing slash** (e.g. `https://cineverse.vercel.app`) — or leave blank when frontend and backend share the same Vercel domain (preview URLs and same-origin requests are automatically allowed).
 
 ---
 

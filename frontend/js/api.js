@@ -25,8 +25,9 @@
   }
 
   async function apiRequest(endpoint, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
     const config = {
-      method: options.method || "GET",
+      method,
       credentials: "include",
       headers: {
         Accept: "application/json",
@@ -40,18 +41,30 @@
       config.body = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
     }
 
-    const res = await fetch(endpoint, config);
+    const maxTries = method === "GET" ? 2 : 1;
+    let res;
     let data = null;
-    const contentType = res.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
-      try {
-        data = await res.json();
-      } catch {
-        data = null;
-      }
-    }
 
-    if (!res.ok) {
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      res = await fetch(endpoint, config);
+      data = null;
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+      }
+
+      if (res.ok) return data;
+
+      // Retry once transparently on transient upstream 502/504 for GET requests
+      if (attempt + 1 < maxTries && (res.status === 502 || res.status === 504)) {
+        await new Promise((r) => setTimeout(r, 300));
+        continue;
+      }
+
       const err = new Error(data?.message || `Request failed (${res.status})`);
       err.status = res.status;
       err.code = data?.error || "REQUEST_ERROR";

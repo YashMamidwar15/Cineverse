@@ -1,10 +1,13 @@
 /* ============================================================
    CineVerse — Homepage Controller
-   Loads Popular (Hero), Trending, Now Showing, Upcoming,
-   Top Rated, and Popular Genres from backend TMDB endpoints.
+   Separates Now Showing (theatrically bookable via /api/movies/now-showing)
+   from Movie Discovery (Popular Hero, Trending, Upcoming, Top Rated, Genres).
+   Automatically refreshes Now Showing periodically and on tab visibility.
    ============================================================ */
 
 (function () {
+  const NOW_SHOWING_REFRESH_MS = 150000; // 2.5 minutes
+
   function renderHero(movie) {
     const heroEl = document.getElementById("homeHero");
     if (!heroEl || !movie) return;
@@ -13,10 +16,24 @@
     heroEl.style.backgroundImage = `url('${backdrop}')`;
 
     const isFav = CineAuth.isFavourite(movie.id);
+    const isBookable = movie.isBookable === true && movie.bookingStatus === "now_showing";
+    const isUpcoming = !isBookable && movie.bookingStatus === "upcoming";
+
+    const badgeLabel = isBookable
+      ? "Now Showing in Theatres"
+      : isUpcoming
+        ? "Coming Soon · Featured Discovery"
+        : "Featured Popular Release";
+
+    const primaryAction = isBookable
+      ? `<a class="btn btn-primary btn-lg" href="/pages/booking.html?id=${movie.id}">Book Tickets</a>
+         <a class="btn btn-brand btn-lg" href="/pages/movie-details.html?id=${movie.id}">View Details</a>`
+      : `<a class="btn btn-primary btn-lg" href="/pages/movie-details.html?id=${movie.id}">${isUpcoming ? "Coming Soon · View Details" : "View Details"}</a>`;
+
     heroEl.innerHTML = `
       <div class="container">
         <div class="hero-content">
-          <span class="hero-badge">Featured Popular Release</span>
+          <span class="hero-badge">${badgeLabel}</span>
           <h1 class="hero-title">${CineAPI.escapeHtml(movie.title)}</h1>
           <div class="hero-meta">
             <span class="rating-pill">★ ${movie.voteAverage || "N/A"}</span>
@@ -25,8 +42,7 @@
           </div>
           <p class="hero-overview">${CineAPI.escapeHtml(movie.overview)}</p>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="/pages/booking.html?id=${movie.id}">Book Tickets</a>
-            <a class="btn btn-brand btn-lg" href="/pages/movie-details.html?id=${movie.id}">View Details</a>
+            ${primaryAction}
             <button type="button" class="btn btn-outline btn-lg" id="heroFavBtn">
               ${isFav ? "♥ In Favourites" : "♡ Add to Favourites"}
             </button>
@@ -54,13 +70,13 @@
       <div class="container">
         <div class="hero-content">
           <span class="hero-badge">CineVerse Cinema Platform</span>
-          <h1 class="hero-title">Discover Films &amp; Reserve Your Seats</h1>
+          <h1 class="hero-title">Discover Films &amp; Book Now Showing</h1>
           <p class="hero-overview">
-            Explore real-time movie catalogues, trailers, cast, and ratings via TMDB, save favourites to your account, and reserve auditorium seats with live double-booking prevention.
+            Explore movies via TMDB, save favourites to your account, and reserve auditorium seats exclusively for films currently showing in theatres.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="/pages/movies.html">Browse Movies</a>
-            <a class="btn btn-outline btn-lg" href="/pages/booking.html">Book Tickets</a>
+            <a class="btn btn-primary btn-lg" href="/pages/movies.html?category=now-showing">Now Showing</a>
+            <a class="btn btn-outline btn-lg" href="/pages/movies.html?category=popular">Discover Movies</a>
           </div>
           ${reason ? `<p style="margin-top:16px;font-size:0.84rem;color:var(--cream);">${CineAPI.escapeHtml(reason)}</p>` : ""}
         </div>
@@ -68,7 +84,7 @@
     `;
   }
 
-  function renderRail(containerId, movies) {
+  function renderRail(containerId, movies, emptyMsg = "No titles were returned for this section.") {
     const el = document.getElementById(containerId);
     if (!el) return;
     el.innerHTML = "";
@@ -77,7 +93,7 @@
       CineAPI.renderStateBox(el, {
         icon: "🎬",
         title: "No Movies Available",
-        desc: "No titles were returned for this section."
+        desc: emptyMsg
       });
       return;
     }
@@ -101,25 +117,44 @@
       .join("");
   }
 
+  async function refreshNowShowingRail({ silent = true } = {}) {
+    try {
+      const data = await CineAPI.apiRequest("/api/movies/now-showing?page=1&refresh=1");
+      renderRail(
+        "nowPlayingRail",
+        data.results,
+        "No movies are currently eligible for theatrical booking."
+      );
+    } catch (err) {
+      if (!silent) {
+        CineAPI.renderStateBox(document.getElementById("nowPlayingRail"), {
+          icon: "⚠️",
+          title: "Failed to load Now Showing",
+          desc: err.message
+        });
+      }
+    }
+  }
+
   async function initHomePage() {
     await CineAuth.initAuth();
 
-    const sections = ["trendingRail", "nowPlayingRail", "upcomingRail", "topRatedRail"];
+    const sections = ["nowPlayingRail", "trendingRail", "upcomingRail", "topRatedRail"];
     sections.forEach((id) => CineUI.renderSkeletonCards(document.getElementById(id), 6));
 
     const noticeSlot = document.getElementById("tmdbNoticeSlot");
 
-    const [popularRes, trendingRes, nowPlayingRes, upcomingRes, topRatedRes, genresRes] =
+    const [popularRes, nowShowingRes, trendingRes, upcomingRes, topRatedRes, genresRes] =
       await Promise.allSettled([
         CineAPI.apiRequest("/api/movies/popular?page=1"),
+        CineAPI.apiRequest("/api/movies/now-showing?page=1&refresh=1"),
         CineAPI.apiRequest("/api/movies/trending?page=1"),
-        CineAPI.apiRequest("/api/movies/now-playing?page=1"),
         CineAPI.apiRequest("/api/movies/upcoming?page=1"),
         CineAPI.apiRequest("/api/movies/top-rated?page=1"),
         CineAPI.apiRequest("/api/movies/genres")
       ]);
 
-    const tmdbNotConfigured = [popularRes, trendingRes, nowPlayingRes, upcomingRes, topRatedRes].some(
+    const tmdbNotConfigured = [popularRes, nowShowingRes, trendingRes, upcomingRes, topRatedRes].some(
       (r) => r.status === "rejected" && r.reason?.code === "TMDB_NOT_CONFIGURED"
     );
 
@@ -143,6 +178,20 @@
       renderFallbackHero(popularRes.status === "rejected" ? popularRes.reason.message : "");
     }
 
+    if (nowShowingRes.status === "fulfilled") {
+      renderRail(
+        "nowPlayingRail",
+        nowShowingRes.value.results,
+        "No movies are currently eligible for theatrical booking."
+      );
+    } else {
+      CineAPI.renderStateBox(document.getElementById("nowPlayingRail"), {
+        icon: "⚠️",
+        title: "Failed to load Now Showing",
+        desc: nowShowingRes.reason?.message || "Please try again."
+      });
+    }
+
     if (trendingRes.status === "fulfilled") {
       renderRail("trendingRail", trendingRes.value.results);
     } else {
@@ -150,16 +199,6 @@
         icon: "⚠️",
         title: "Failed to load Trending Movies",
         desc: trendingRes.reason?.message || "Please try again."
-      });
-    }
-
-    if (nowPlayingRes.status === "fulfilled") {
-      renderRail("nowPlayingRail", nowPlayingRes.value.results);
-    } else {
-      CineAPI.renderStateBox(document.getElementById("nowPlayingRail"), {
-        icon: "⚠️",
-        title: "Failed to load Now Showing",
-        desc: nowPlayingRes.reason?.message || "Please try again."
       });
     }
 
@@ -188,6 +227,19 @@
     } else {
       renderGenres([]);
     }
+
+    // Periodic refresh of theatrical Now Showing availability while tab is active
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshNowShowingRail({ silent: true });
+      }
+    }, NOW_SHOWING_REFRESH_MS);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        refreshNowShowingRail({ silent: true });
+      }
+    });
   }
 
   document.addEventListener("DOMContentLoaded", () => {

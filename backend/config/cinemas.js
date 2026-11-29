@@ -30,6 +30,7 @@ const CINEMAS = [
     address: "Lower Parel, Phoenix Palladium, Mumbai",
     screen: "Screen 1 — IMAX Laser",
     format: "IMAX",
+    enabled: true,
     priceMultiplier: 1.15,
     showtimes: ["10:15 AM", "1:30 PM", "4:45 PM", "8:00 PM", "10:45 PM"]
   },
@@ -40,6 +41,7 @@ const CINEMAS = [
     address: "Infiniti Mall, Andheri West, Mumbai",
     screen: "Screen 3 — Dolby Atmos",
     format: "Dolby Atmos",
+    enabled: true,
     priceMultiplier: 1.0,
     showtimes: ["11:00 AM", "2:15 PM", "5:30 PM", "8:45 PM"]
   },
@@ -50,6 +52,7 @@ const CINEMAS = [
     address: "Select CITYWALK, Saket, New Delhi",
     screen: "Screen 2 — 4K Atmos",
     format: "4K Atmos",
+    enabled: true,
     priceMultiplier: 1.05,
     showtimes: ["10:30 AM", "1:45 PM", "5:00 PM", "8:30 PM", "11:00 PM"]
   },
@@ -60,6 +63,7 @@ const CINEMAS = [
     address: "Brigade Gateway, Rajajinagar, Bangalore",
     screen: "Screen 4 — IMAX 2D",
     format: "IMAX",
+    enabled: true,
     priceMultiplier: 1.1,
     showtimes: ["10:00 AM", "1:15 PM", "4:30 PM", "7:45 PM", "10:30 PM"]
   },
@@ -70,6 +74,7 @@ const CINEMAS = [
     address: "Road No. 36, Jubilee Hills, Hyderabad",
     screen: "Screen 1 — 4K Laser",
     format: "4K Laser",
+    enabled: true,
     priceMultiplier: 0.95,
     showtimes: ["11:15 AM", "2:30 PM", "6:00 PM", "9:15 PM"]
   },
@@ -80,6 +85,7 @@ const CINEMAS = [
     address: "Express Avenue, Royapettah, Chennai",
     screen: "Screen 2 — Dolby Digital",
     format: "Dolby",
+    enabled: true,
     priceMultiplier: 0.9,
     showtimes: ["10:45 AM", "2:00 PM", "5:15 PM", "8:30 PM"]
   },
@@ -90,13 +96,49 @@ const CINEMAS = [
     address: "Senapati Bapat Road, Pune",
     screen: "Screen 5 — 4K Atmos",
     format: "4K Atmos",
+    enabled: true,
     priceMultiplier: 0.95,
     showtimes: ["11:30 AM", "3:00 PM", "6:30 PM", "9:45 PM"]
   }
 ];
 
+/**
+ * Optional per-movie cinema assignment overrides.
+ * Map<number, string[]>:
+ * - Absent key: all enabled cinemas with configured showtimes serve this eligible movie.
+ * - Array of cinema IDs (e.g. ["cin-mum-imax"]): only those cinemas serve the movie.
+ * - Empty array []: no cinema/showtime is configured for this movie (booking unavailable).
+ */
+const MOVIE_CINEMA_OVERRIDES = new Map();
+
+function setMovieCinemaOverride(movieId, cinemaIds) {
+  const numId = Number(movieId);
+  if (!Number.isInteger(numId)) return;
+  if (cinemaIds === null || cinemaIds === undefined) {
+    MOVIE_CINEMA_OVERRIDES.delete(numId);
+  } else {
+    MOVIE_CINEMA_OVERRIDES.set(numId, Array.isArray(cinemaIds) ? cinemaIds : []);
+  }
+}
+
+function getConfiguredCinemasForMovie(movieId) {
+  const activeCinemas = CINEMAS.filter(
+    (c) => c.enabled !== false && Array.isArray(c.showtimes) && c.showtimes.length > 0
+  );
+  const numId = Number(movieId);
+  if (Number.isInteger(numId) && MOVIE_CINEMA_OVERRIDES.has(numId)) {
+    const allowedIds = new Set(MOVIE_CINEMA_OVERRIDES.get(numId));
+    return activeCinemas.filter((c) => allowedIds.has(c.id));
+  }
+  return activeCinemas;
+}
+
+function hasConfiguredShowtimes(movieId) {
+  return getConfiguredCinemasForMovie(movieId).length > 0;
+}
+
 function getCinemaById(cinemaId) {
-  return CINEMAS.find((c) => c.id === cinemaId) || null;
+  return CINEMAS.find((c) => c.id === cinemaId && c.enabled !== false) || null;
 }
 
 function getAllValidSeatMap(priceMultiplier = 1) {
@@ -135,6 +177,9 @@ module.exports = {
   SEAT_LAYOUT,
   CINEMAS,
   getCinemaById,
+  getConfiguredCinemasForMovie,
+  hasConfiguredShowtimes,
+  setMovieCinemaOverride,
   getAllValidSeatMap,
   getAvailableDates
 };

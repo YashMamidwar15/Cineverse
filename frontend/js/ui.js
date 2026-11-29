@@ -52,7 +52,8 @@
 
           <nav class="nav-links" aria-label="Primary">
             <a class="nav-link ${active === "home" ? "active" : ""}" href="/index.html">Home</a>
-            <a class="nav-link ${active === "movies" ? "active" : ""}" href="/pages/movies.html">Movies</a>
+            <a class="nav-link ${active === "movies" ? "active" : ""}" href="/pages/movies.html?category=now-showing">Now Showing</a>
+            <a class="nav-link" href="/pages/movies.html?category=popular">Discover</a>
             <a class="nav-link ${active === "booking" ? "active" : ""}" href="/pages/booking.html">Book Tickets</a>
             <a class="nav-link ${active === "favourites" ? "active" : ""}" href="/pages/favourites.html">Favourites</a>
             ${
@@ -167,8 +168,8 @@
             <div>
               <h4 class="footer-heading">Discover</h4>
               <div class="footer-links">
+                <a href="/pages/movies.html?category=now-showing">Now Showing (In Theatres)</a>
                 <a href="/pages/movies.html?category=trending">Trending Movies</a>
-                <a href="/pages/movies.html?category=now-playing">Now Showing</a>
                 <a href="/pages/movies.html?category=upcoming">Upcoming Releases</a>
                 <a href="/pages/movies.html?category=top-rated">Top Rated</a>
               </div>
@@ -207,6 +208,30 @@
     const rating = movie.voteAverage ? `★ ${movie.voteAverage}` : "★ N/A";
     const year = movie.releaseYear || (movie.releaseDate ? movie.releaseDate.slice(0, 4) : "TBA");
 
+    // Strict theatrical availability status from backend
+    const isBookable = movie.isBookable === true && movie.bookingStatus === "now_showing";
+    const isUpcoming = !isBookable && movie.bookingStatus === "upcoming";
+
+    let statusPillHtml = "";
+    let actionsHtml = "";
+
+    if (isBookable) {
+      statusPillHtml = `<span class="card-status-pill now-showing">Now Showing</span>`;
+      actionsHtml = `
+        <a class="btn btn-outline btn-sm" href="/pages/movie-details.html?id=${id}">Details</a>
+        <a class="btn btn-primary btn-sm" href="/pages/booking.html?id=${id}">Book Tickets</a>
+      `;
+    } else if (isUpcoming) {
+      statusPillHtml = `<span class="card-status-pill coming-soon">Coming Soon</span>`;
+      actionsHtml = `
+        <a class="btn btn-outline btn-sm" href="/pages/movie-details.html?id=${id}">Coming Soon</a>
+      `;
+    } else {
+      actionsHtml = `
+        <a class="btn btn-outline btn-sm" href="/pages/movie-details.html?id=${id}">View Details</a>
+      `;
+    }
+
     const card = document.createElement("article");
     card.className = "movie-card";
     card.innerHTML = `
@@ -221,6 +246,7 @@
           />
         </a>
         <span class="card-rating-badge">${rating}</span>
+        ${statusPillHtml}
         <button
           type="button"
           class="card-fav-btn ${isFav ? "active" : ""}"
@@ -235,8 +261,7 @@
           <span>${movie.originalLanguage ? CineAPI.escapeHtml(movie.originalLanguage.toUpperCase()) : ""}</span>
         </div>
         <div class="movie-card-actions">
-          <a class="btn btn-outline btn-sm" href="/pages/movie-details.html?id=${id}">Details</a>
-          <a class="btn btn-primary btn-sm" href="/pages/booking.html?id=${id}">Book</a>
+          ${actionsHtml}
         </div>
       </div>
     `;

@@ -16,8 +16,44 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const userRoutes = require("./routes/userRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 
+function normalizeOrigin(origin) {
+  return String(origin || "").trim().replace(/\/+$/, "");
+}
+
+function getAllowedOrigins() {
+  const configured = (process.env.CORS_ORIGIN || "")
+    .split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  // Automatically trust Vercel's own deployment & production URLs
+  if (process.env.VERCEL_URL) {
+    configured.push(`https://${normalizeOrigin(process.env.VERCEL_URL)}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    configured.push(`https://${normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL)}`);
+  }
+
+  return new Set(configured);
+}
+
+async function ensureDbConnected(req, res, next) {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    err.statusCode = 503;
+    err.code = "DB_UNAVAILABLE";
+    err.message = "Database connection unavailable. Check MONGODB_URI and Atlas Network Access.";
+    next(err);
+  }
+}
+
 function createApp() {
   const app = express();
+
+  // Required behind Vercel / reverse proxies for accurate protocol & secure cookies
+  app.set("trust proxy", 1);
 
   // Security headers
   app.use((req, res, next) => {
@@ -27,23 +63,32 @@ function createApp() {
     next();
   });
 
-  // CORS (supports same-origin and explicit CORS_ORIGIN)
-  const allowedOrigins = (process.env.CORS_ORIGIN || "")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+  // CORS (supports same-origin, explicit CORS_ORIGIN, and Vercel preview/prod domains)
+  app.use((req, res, next) => {
+    const allowedOrigins = getAllowedOrigins();
+    const requestHost = req.headers.host ? normalizeOrigin(`https://${req.headers.host}`) : "";
+    const requestHttpHost = req.headers.host ? normalizeOrigin(`http://${req.headers.host}`) : "";
 
-  app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        if (!origin) return callback(null, true);
+        const normalized = normalizeOrigin(origin);
+        if (
+          allowedOrigins.size === 0 ||
+          allowedOrigins.has(normalized) ||
+          normalized === requestHost ||
+          normalized === requestHttpHost
+        ) {
           return callback(null, true);
         }
-        return callback(new Error("CORS origin not allowed"));
+        const corsErr = new Error(`CORS origin not allowed: ${origin}`);
+        corsErr.statusCode = 403;
+        corsErr.code = "CORS_FORBIDDEN";
+        return callback(corsErr);
       },
       credentials: true
-    })
-  );
+    })(req, res, next);
+  });
 
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
@@ -54,27 +99,32 @@ function createApp() {
     res.json({
       status: "ok",
       service: "CineVerse API",
+      environment: process.env.VERCEL ? "vercel-serverless" : process.env.NODE_ENV || "development",
       tmdbConfigured: tmdb.isConfigured,
       timestamp: new Date().toISOString()
     });
   });
 
-  // API Routes
-  app.use("/api/auth", authRoutes);
+  // TMDB movie routes (no DB required)
   app.use("/api/movies", movieRoutes);
-  app.use("/api/favourites", favouriteRoutes);
-  app.use("/api/bookings", bookingRoutes);
-  app.use("/api/users", userRoutes);
-  app.use("/api/admin", adminRoutes);
 
-  // Serve ONLY the frontend directory (never expose backend/ or .env)
-  const frontendDir = path.resolve(__dirname, "../frontend");
-  app.use(express.static(frontendDir));
+  // MongoDB-backed routes (ensure cached DB connection is ready on serverless cold start)
+  app.use("/api/auth", ensureDbConnected, authRoutes);
+  app.use("/api/favourites", ensureDbConnected, favouriteRoutes);
+  app.use("/api/bookings", ensureDbConnected, bookingRoutes);
+  app.use("/api/users", ensureDbConnected, userRoutes);
+  app.use("/api/admin", ensureDbConnected, adminRoutes);
 
-  // Backward-compatible page redirects from legacy URLs
-  app.get("/user-dashboard.html", (req, res) => res.redirect(301, "/pages/profile.html"));
-  app.get("/admin-dashboard.html", (req, res) => res.redirect(301, "/pages/admin.html"));
-  app.get("/pages/home.html", (req, res) => res.redirect(302, "/"));
+  // Serve ONLY the frontend directory locally (on Vercel, CDN serves /frontend via vercel.json)
+  if (!process.env.VERCEL) {
+    const frontendDir = path.resolve(__dirname, "../frontend");
+    app.use(express.static(frontendDir));
+
+    // Backward-compatible page redirects from legacy URLs
+    app.get("/user-dashboard.html", (req, res) => res.redirect(301, "/pages/profile.html"));
+    app.get("/admin-dashboard.html", (req, res) => res.redirect(301, "/pages/admin.html"));
+    app.get("/pages/home.html", (req, res) => res.redirect(302, "/"));
+  }
 
   // API 404 & global error handling
   app.use(notFound);

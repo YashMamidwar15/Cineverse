@@ -1,4 +1,5 @@
 const Favourite = require("../models/Favourite");
+const availabilityService = require("../services/availabilityService");
 const { buildImageUrl } = require("../config/tmdb");
 const { isPositiveInt, sanitizeString } = require("../utils/validators");
 
@@ -23,9 +24,11 @@ function formatFavourite(doc) {
 async function getFavourites(req, res, next) {
   try {
     const items = await Favourite.find({ user: req.user._id }).sort({ createdAt: -1 });
+    const formatted = items.map(formatFavourite);
+    const annotated = await availabilityService.annotateMoviesWithAvailability(formatted);
     res.json({
-      count: items.length,
-      favourites: items.map(formatFavourite)
+      count: annotated.length,
+      favourites: annotated
     });
   } catch (err) {
     next(err);

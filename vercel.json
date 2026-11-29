@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "outputDirectory": "frontend",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30
+    }
+  },
+  "redirects": [
+    { "source": "/user-dashboard.html", "destination": "/pages/profile.html", "permanent": true },
+    { "source": "/admin-dashboard.html", "destination": "/pages/admin.html", "permanent": true },
+    { "source": "/pages/home.html", "destination": "/", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" }
+  ]
+}

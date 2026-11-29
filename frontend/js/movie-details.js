@@ -96,7 +96,7 @@
     });
 
     try {
-      // Single combined backend TMDB request avoids parallel connection drops & speeds up rendering
+      // Single combined backend TMDB request with short-TTL theatrical availability evaluation
       const movie = await CineAPI.apiRequest(`/api/movies/${movieId}?full=true`);
       const credits = movie.credits || { cast: [], directors: [], writers: [] };
       const videos = movie.videos || { trailer: null, videos: [] };
@@ -110,6 +110,33 @@
       const directorNames = credits.directors?.map((d) => d.name).join(", ") || "Unavailable";
       const languages = movie.spokenLanguages?.join(", ") || (movie.originalLanguage || "en").toUpperCase();
       const isFav = CineAuth.isFavourite(movie.id);
+
+      const isBookable = movie.isBookable === true && movie.bookingStatus === "now_showing";
+      const isUpcoming = !isBookable && movie.bookingStatus === "upcoming";
+
+      let bookingStatusHtml = "";
+      let bookActionHtml = "";
+
+      if (isBookable) {
+        bookingStatusHtml = `
+          <div class="booking-status-notice bookable">
+            <strong style="color:var(--success);">Now Showing in Theatres</strong> — ${CineAPI.escapeHtml(movie.bookingMessage || "Available for demonstration ticket booking.")}
+          </div>
+        `;
+        bookActionHtml = `<a class="btn btn-primary btn-lg" href="/pages/booking.html?id=${movie.id}">Book Tickets</a>`;
+      } else if (isUpcoming) {
+        bookingStatusHtml = `
+          <div class="booking-status-notice upcoming">
+            <strong style="color:var(--cream);">Coming Soon</strong> — Scheduled release: ${CineAPI.escapeHtml(CineAPI.formatDate(movie.releaseDate))}. Ticket booking opens once the film releases in theatres.
+          </div>
+        `;
+      } else {
+        bookingStatusHtml = `
+          <div class="booking-status-notice">
+            <strong>Booking Unavailable</strong> — ${CineAPI.escapeHtml(movie.bookingMessage || "This movie is currently not available for theatrical booking.")}
+          </div>
+        `;
+      }
 
       heroEl.style.backgroundImage = `url('${backdrop}')`;
       heroEl.innerHTML = `
@@ -132,7 +159,7 @@
                 <span class="rating-pill">★ ${movie.voteAverage || "N/A"} (${Number(movie.voteCount || 0).toLocaleString()} votes)</span>
                 <span>📅 ${CineAPI.escapeHtml(CineAPI.formatDate(movie.releaseDate))}</span>
                 <span>⏱ ${CineAPI.escapeHtml(CineAPI.formatRuntime(movie.runtime))}</span>
-                ${movie.status ? `<span class="badge badge-purple">${CineAPI.escapeHtml(movie.status)}</span>` : ""}
+                ${isBookable ? `<span class="badge badge-success">Now Showing</span>` : isUpcoming ? `<span class="badge badge-cream">Coming Soon</span>` : `<span class="badge badge-muted">Not In Theatres</span>`}
               </div>
 
               <div class="details-genres">
@@ -162,8 +189,10 @@
                 }
               </div>
 
+              ${bookingStatusHtml}
+
               <div class="details-actions">
-                <a class="btn btn-primary btn-lg" href="/pages/booking.html?id=${movie.id}">Book Tickets</a>
+                ${bookActionHtml}
                 <button type="button" class="btn btn-brand btn-lg" id="detailsFavBtn">
                   ${isFav ? "♥ Saved in Favourites" : "♡ Add to Favourites"}
                 </button>
@@ -206,7 +235,12 @@
             icon: "⚠️",
             title: "Movie Details Unavailable",
             desc: err.message,
-            actionHtml: `<a class="btn btn-primary" href="/pages/movies.html">Back to Movies</a>`
+            actionHtml: `
+              <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="window.location.reload()">Try Again</button>
+                <a class="btn btn-outline" href="/pages/movies.html">Back to Movies</a>
+              </div>
+            `
           });
         }
       }

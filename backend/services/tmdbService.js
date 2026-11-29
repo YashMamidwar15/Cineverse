@@ -1,11 +1,117 @@
+const dns = require("dns").promises;
+const http = require("http");
+const https = require("https");
 const { getTmdbConfig, buildImageUrl } = require("../config/tmdb");
+
+// Per-host IPv4 pool & persistent keep-alive TLS agent to prevent ISP handshake ECONNRESET
+const hostPools = new Map();
+const DNS_POOL_TTL_MS = 10 * 60 * 1000;
+
+async function getHostPool(hostname, isHttps) {
+  let pool = hostPools.get(hostname);
+  const now = Date.now();
+  if (pool && pool.expiresAt > now && pool.ips.length > 0) {
+    return pool;
+  }
+
+  let ips = [];
+  // Only resolve DNS for domain names (skip raw IPv4 literals like 127.0.0.1)
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) && hostname !== "localhost") {
+    try {
+      ips = await dns.resolve4(hostname);
+    } catch {
+      ips = [];
+    }
+  }
+  if (ips.length === 0) ips = [hostname];
+
+  if (pool) {
+    pool.ips = ips;
+    pool.preferredIdx = pool.preferredIdx % ips.length;
+    pool.expiresAt = now + DNS_POOL_TTL_MS;
+    return pool;
+  }
+
+  pool = {
+    hostname,
+    isHttps,
+    ips,
+    preferredIdx: 0,
+    expiresAt: now + DNS_POOL_TTL_MS,
+    agent: isHttps
+      ? new https.Agent({ keepAlive: true, maxSockets: 6, keepAliveMsecs: 30000 })
+      : new http.Agent({ keepAlive: true, maxSockets: 6 })
+  };
+  hostPools.set(hostname, pool);
+  return pool;
+}
+
+function resetPoolAgent(pool) {
+  if (!pool) return;
+  try {
+    pool.agent?.destroy();
+  } catch {
+    // ignore
+  }
+  pool.agent = pool.isHttps
+    ? new https.Agent({ keepAlive: true, maxSockets: 6, keepAliveMsecs: 30000 })
+    : new http.Agent({ keepAlive: true, maxSockets: 6 });
+}
+
+function requestJson(urlStr, headers, { timeoutMs = 7000, targetIp = null, agent = undefined } = {}) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlStr);
+    const isHttps = parsed.protocol === "https:";
+    const client = isHttps ? https : http;
+    const reqHeaders = { Host: parsed.host, ...headers };
+
+    const options = {
+      protocol: parsed.protocol,
+      hostname: targetIp || parsed.hostname,
+      port: parsed.port || (isHttps ? 443 : 80),
+      path: parsed.pathname + parsed.search,
+      method: "GET",
+      family: 4,
+      headers: reqHeaders,
+      ...(isHttps ? { servername: parsed.hostname } : {}),
+      ...(agent !== undefined ? { agent } : {})
+    };
+
+    const req = client.request(options, (res) => {
+      let raw = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk) => {
+        raw += chunk;
+      });
+      res.on("end", () => {
+        let json = null;
+        try {
+          json = raw ? JSON.parse(raw) : null;
+        } catch {
+          json = null;
+        }
+        resolve({ status: res.statusCode || 0, ok: res.statusCode >= 200 && res.statusCode < 300, json });
+      });
+    });
+
+    req.setTimeout(timeoutMs, () => {
+      const err = new Error("Request timed out");
+      err.name = "AbortError";
+      req.destroy(err);
+    });
+
+    req.on("error", (err) => reject(err));
+    req.end();
+  });
+}
 
 const CACHE_MAX_ENTRIES = 300;
 const TTL = {
-  LIST: 5 * 60 * 1000,      // 5 minutes
-  DETAILS: 10 * 60 * 1000,  // 10 minutes
-  SEARCH: 2 * 60 * 1000,    // 2 minutes
-  GENRES: 60 * 60 * 1000    // 60 minutes
+  LIST: 5 * 60 * 1000,         // 5 minutes
+  NOW_PLAYING: 2 * 60 * 1000,  // 2 minutes (short TTL so theatrical availability stays fresh)
+  DETAILS: 10 * 60 * 1000,     // 10 minutes
+  SEARCH: 2 * 60 * 1000,       // 2 minutes
+  GENRES: 60 * 60 * 1000       // 60 minutes
 };
 
 const cache = new Map();
@@ -40,7 +146,7 @@ function clearTmdbCache() {
   cache.clear();
 }
 
-async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST) {
+async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST, { bypassCache = false } = {}) {
   const cfg = getTmdbConfig();
   if (!cfg.isConfigured) {
     throw createTmdbError(
@@ -58,11 +164,13 @@ async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST) {
   }
 
   const cacheKey = `${cfg.baseUrl}${endpoint}?${searchParams.toString()}`;
-  const cached = getCached(cacheKey);
-  if (cached) return cached;
+  if (!bypassCache) {
+    const cached = getCached(cacheKey);
+    if (cached) return cached;
+  }
 
   // Deduplicate identical concurrent requests
-  if (inFlight.has(cacheKey)) {
+  if (!bypassCache && inFlight.has(cacheKey)) {
     return inFlight.get(cacheKey);
   }
 
@@ -75,26 +183,29 @@ async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST) {
     }
 
     const url = `${cfg.baseUrl}${endpoint}?${searchParams.toString()}`;
-    const maxAttempts = 3;
+    const parsedUrl = new URL(url);
+    const isHttps = parsedUrl.protocol === "https:";
+    const pool = await getHostPool(parsedUrl.hostname, isHttps);
+    const maxAttempts = isHttps ? 8 : 3;
 
     try {
       let lastError = null;
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000);
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const ipIdx = (pool.preferredIdx + attempt) % pool.ips.length;
+        const targetIp = pool.ips[ipIdx];
+        // Attempt 0 reuses our established keep-alive TLS tunnel; retries rotate IPs cleanly
+        const agentToUse = attempt === 0 ? pool.agent : false;
 
         try {
-          const response = await fetch(url, { headers, signal: controller.signal });
-          clearTimeout(timeout);
+          const response = await requestJson(url, headers, {
+            timeoutMs: 6500,
+            targetIp,
+            agent: agentToUse
+          });
 
           if (!response.ok) {
-            let tmdbMsg = `TMDB responded with HTTP ${response.status}`;
-            try {
-              const errBody = await response.json();
-              if (errBody?.status_message) tmdbMsg = errBody.status_message;
-            } catch {
-              // ignore JSON parse errors
-            }
+            const errBody = response.json;
+            const tmdbMsg = errBody?.status_message || `TMDB responded with HTTP ${response.status}`;
 
             if (response.status === 401) {
               throw createTmdbError(
@@ -120,16 +231,24 @@ async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST) {
             throw createTmdbError(`TMDB API error: ${tmdbMsg}`, 502, "TMDB_ERROR");
           }
 
-          const data = await response.json();
+          // Pin the healthy IPv4 address for subsequent keep-alive reuse
+          if (attempt > 0 && ipIdx !== pool.preferredIdx) {
+            pool.preferredIdx = ipIdx;
+            resetPoolAgent(pool);
+          }
+
+          const data = response.json;
           setCached(cacheKey, data, ttlMs);
           return data;
         } catch (err) {
-          clearTimeout(timeout);
           const isNetworkOrTimeout = err.name === "AbortError" || !err.statusCode;
-          const canRetry = attempt < maxAttempts && (isNetworkOrTimeout || err.retryable);
+          if (attempt === 0 && isNetworkOrTimeout) {
+            resetPoolAgent(pool);
+          }
+          const canRetry = attempt + 1 < maxAttempts && (isNetworkOrTimeout || err.retryable);
           if (canRetry) {
             lastError = err;
-            await new Promise((resolve) => setTimeout(resolve, attempt * 300));
+            await new Promise((resolve) => setTimeout(resolve, 120 + attempt * 80));
             continue;
           }
           if (err.name === "AbortError") {
@@ -273,9 +392,17 @@ async function getPopular(page = 1) {
   return normalizePaginated(data);
 }
 
-async function getNowPlaying(page = 1) {
-  const data = await tmdbFetch("/movie/now_playing", { page }, TTL.LIST);
-  return normalizePaginated(data);
+async function getNowPlaying(page = 1, { bypassCache = false, region } = {}) {
+  const params = { page };
+  const effectiveRegion = region || process.env.TMDB_REGION || "";
+  if (effectiveRegion && /^[A-Z]{2}$/i.test(effectiveRegion)) {
+    params.region = effectiveRegion.toUpperCase();
+  }
+  const data = await tmdbFetch("/movie/now_playing", params, TTL.NOW_PLAYING, { bypassCache });
+  return {
+    ...normalizePaginated(data),
+    dates: data.dates || null
+  };
 }
 
 async function getUpcoming(page = 1) {

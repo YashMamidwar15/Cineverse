@@ -817,6 +817,53 @@ textarea {
   backdrop-filter: blur(6px);
 }
 
+.card-status-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.card-status-pill.now-showing {
+  background: rgba(80, 19, 69, 0.9);
+  border: 1px solid var(--cream);
+  color: var(--cream);
+}
+
+.card-status-pill.coming-soon {
+  background: rgba(52, 69, 76, 0.92);
+  border: 1px solid var(--lavender-border);
+  color: var(--lavender);
+}
+
+.booking-status-notice {
+  background: rgba(52, 69, 76, 0.55);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--lavender);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  max-width: 640px;
+}
+
+.booking-status-notice.upcoming {
+  border-left-color: var(--cream);
+  background: rgba(80, 19, 69, 0.45);
+}
+
+.booking-status-notice.bookable {
+  border-left-color: var(--success);
+  background: rgba(85, 197, 149, 0.12);
+}
+
 .card-fav-btn {
   position: absolute;
   top: 10px;

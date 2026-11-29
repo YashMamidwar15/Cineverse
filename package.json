@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "CineVerse — Complete Movie Discovery & Ticket Booking Platform",
   "main": "backend/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js"

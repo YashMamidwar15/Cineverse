@@ -18,7 +18,8 @@
   function readUrlParams() {
     const params = new URLSearchParams(window.location.search);
     state.query = (params.get("query") || "").trim();
-    state.category = params.get("category") || "popular";
+    const rawCat = params.get("category") || "popular";
+    state.category = rawCat === "now-playing" ? "now-showing" : rawCat;
     state.genre = params.get("genre") || "";
     state.sortBy = params.get("sort") || "popularity.desc";
     state.year = params.get("year") || "";
@@ -55,11 +56,11 @@
       sub.textContent = "Filtered via TMDB Discover.";
     } else {
       const labels = {
-        popular: ["Popular Movies", "Most popular titles right now on TMDB."],
-        trending: ["Trending This Week", "Movies gaining the most momentum worldwide."],
-        "now-playing": ["Now Showing", "Currently playing in theatres."],
-        upcoming: ["Upcoming Releases", "Movies arriving soon on the big screen."],
-        "top-rated": ["Top Rated Movies", "Highest-rated films of all time."]
+        "now-showing": ["Now Showing in Theatres", "Currently released in theatres with available CineVerse demo showtimes."],
+        popular: ["Popular Movies", "Movie discovery — most popular titles right now on TMDB."],
+        trending: ["Trending This Week", "Movie discovery — titles gaining momentum worldwide."],
+        upcoming: ["Upcoming Releases", "Coming soon to theatres — booking opens once released."],
+        "top-rated": ["Top Rated Movies", "Movie discovery — highest-rated films of all time."]
       };
       const [t, s] = labels[state.category] || labels.popular;
       heading.textContent = t;
@@ -98,8 +99,11 @@
       if (state.year) params.set("year", state.year);
       return `/api/movies/discover?${params.toString()}`;
     }
-    const allowed = new Set(["popular", "now-playing", "upcoming", "top-rated", "trending"]);
+    const allowed = new Set(["now-showing", "popular", "upcoming", "top-rated", "trending"]);
     const cat = allowed.has(state.category) ? state.category : "popular";
+    if (cat === "now-showing") {
+      return `/api/movies/now-showing?page=${state.page}&refresh=1`;
+    }
     return `/api/movies/${cat}?page=${state.page}`;
   }
 
@@ -208,7 +212,7 @@
     state.genre = "";
     state.sortBy = "popularity.desc";
     state.year = "";
-    state.category = "popular";
+    state.category = "now-showing";
     state.page = 1;
     const genreFilter = document.getElementById("genreFilter");
     if (genreFilter) genreFilter.value = "";
@@ -275,6 +279,13 @@
     document.getElementById("clearFiltersBtn")?.addEventListener("click", resetFilters);
 
     fetchAndRender();
+
+    // Auto-refresh Now Showing periodically while visible so expired movies drop off
+    setInterval(() => {
+      if (document.visibilityState === "visible" && state.category === "now-showing" && !state.query && !state.genre) {
+        fetchAndRender();
+      }
+    }, 150000);
   }
 
   document.addEventListener("DOMContentLoaded", () => {

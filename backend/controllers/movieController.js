@@ -1,4 +1,5 @@
 const tmdbService = require("../services/tmdbService");
+const availabilityService = require("../services/availabilityService");
 const { getTmdbConfig } = require("../config/tmdb");
 const { isPositiveInt, parsePage, sanitizeString } = require("../utils/validators");
 
@@ -19,10 +20,11 @@ async function getGenres(req, res, next) {
   }
 }
 
-async function getPopular(req, res, next) {
+async function getNowShowing(req, res, next) {
   try {
     const page = parsePage(req.query.page, 1);
-    const data = await tmdbService.getPopular(page);
+    const forceRefresh = req.query.refresh === "true" || req.query.refresh === "1";
+    const data = await availabilityService.getNowShowingPage(page, { forceRefresh });
     res.json(data);
   } catch (err) {
     next(err);
@@ -30,10 +32,15 @@ async function getPopular(req, res, next) {
 }
 
 async function getNowPlaying(req, res, next) {
+  return getNowShowing(req, res, next);
+}
+
+async function getPopular(req, res, next) {
   try {
     const page = parsePage(req.query.page, 1);
-    const data = await tmdbService.getNowPlaying(page);
-    res.json(data);
+    const data = await tmdbService.getPopular(page);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -42,8 +49,49 @@ async function getNowPlaying(req, res, next) {
 async function getUpcoming(req, res, next) {
   try {
     const page = parsePage(req.query.page, 1);
+    const todayStr = availabilityService.getTodayDateString();
     const data = await tmdbService.getUpcoming(page);
-    res.json(data);
+
+    // Keep strictly upcoming (unreleased) movies so Upcoming never shows bookable films
+    const seen = new Set();
+    let upcomingOnly = (data.results || []).filter((m) => {
+      const isFuture = !m.releaseDate || m.releaseDate > todayStr;
+      if (!isFuture || seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+
+    // If TMDB's regional overlap left fewer than 8 future movies on page 1, pull next pages
+    if (page === 1 && upcomingOnly.length < 8 && (data.totalPages || 1) > 1) {
+      const maxExtra = Math.min(data.totalPages, 3);
+      for (let p = 2; p <= maxExtra && upcomingOnly.length < 12; p++) {
+        try {
+          const extra = await tmdbService.getUpcoming(p);
+          for (const m of extra.results || []) {
+            if ((!m.releaseDate || m.releaseDate > todayStr) && !seen.has(m.id)) {
+              seen.add(m.id);
+              upcomingOnly.push(m);
+            }
+          }
+        } catch {
+          break;
+        }
+      }
+    }
+
+    const results = upcomingOnly.map((m) => ({
+      ...m,
+      isBookable: false,
+      bookingStatus: "upcoming",
+      bookingMessage: availabilityService.COMING_SOON_MESSAGE,
+      availableCinemasCount: 0
+    }));
+
+    res.json({
+      ...data,
+      totalResults: results.length,
+      results
+    });
   } catch (err) {
     next(err);
   }
@@ -53,7 +101,8 @@ async function getTopRated(req, res, next) {
   try {
     const page = parsePage(req.query.page, 1);
     const data = await tmdbService.getTopRated(page);
-    res.json(data);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -64,7 +113,8 @@ async function getTrending(req, res, next) {
     const page = parsePage(req.query.page, 1);
     const timeWindow = req.query.window === "day" ? "day" : "week";
     const data = await tmdbService.getTrending(timeWindow, page);
-    res.json(data);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -82,7 +132,8 @@ async function searchMovies(req, res, next) {
     const page = parsePage(req.query.page, 1);
     const year = req.query.year && /^\d{4}$/.test(String(req.query.year)) ? req.query.year : undefined;
     const data = await tmdbService.searchMovies(query, page, year);
-    res.json({ query, ...data });
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ query, ...data, results });
   } catch (err) {
     next(err);
   }
@@ -109,7 +160,8 @@ async function discoverMovies(req, res, next) {
       minRating,
       originalLanguage
     });
-    res.json(data);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -121,7 +173,9 @@ async function getMovieDetails(req, res, next) {
       return res.status(400).json({ error: "INVALID_MOVIE_ID", message: "Movie ID must be a positive integer." });
     }
     const includeExtras = req.query.full === "true" || req.query.full === "1";
-    const data = await tmdbService.getMovieDetails(Number(req.params.id), includeExtras);
+    const forceRefresh = req.query.refresh === "true" || req.query.refresh === "1";
+    const raw = await tmdbService.getMovieDetails(Number(req.params.id), includeExtras);
+    const data = await availabilityService.annotateMovieDetailsWithAvailability(raw, { forceRefresh });
     res.json(data);
   } catch (err) {
     next(err);
@@ -159,7 +213,8 @@ async function getSimilarMovies(req, res, next) {
     }
     const page = parsePage(req.query.page, 1);
     const data = await tmdbService.getSimilarMovies(Number(req.params.id), page);
-    res.json(data);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -172,7 +227,8 @@ async function getRecommendedMovies(req, res, next) {
     }
     const page = parsePage(req.query.page, 1);
     const data = await tmdbService.getRecommendedMovies(Number(req.params.id), page);
-    res.json(data);
+    const results = await availabilityService.annotateMoviesWithAvailability(data.results);
+    res.json({ ...data, results });
   } catch (err) {
     next(err);
   }
@@ -181,8 +237,9 @@ async function getRecommendedMovies(req, res, next) {
 module.exports = {
   getTmdbStatus,
   getGenres,
-  getPopular,
+  getNowShowing,
   getNowPlaying,
+  getPopular,
   getUpcoming,
   getTopRated,
   getTrending,
