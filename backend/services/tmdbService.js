@@ -75,52 +75,75 @@ async function tmdbFetch(endpoint, params = {}, ttlMs = TTL.LIST) {
     }
 
     const url = `${cfg.baseUrl}${endpoint}?${searchParams.toString()}`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const maxAttempts = 3;
 
     try {
-      const response = await fetch(url, { headers, signal: controller.signal });
-      clearTimeout(timeout);
+      let lastError = null;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
 
-      if (!response.ok) {
-        let tmdbMsg = `TMDB responded with HTTP ${response.status}`;
         try {
-          const errBody = await response.json();
-          if (errBody?.status_message) tmdbMsg = errBody.status_message;
-        } catch {
-          // ignore JSON parse errors
-        }
+          const response = await fetch(url, { headers, signal: controller.signal });
+          clearTimeout(timeout);
 
-        if (response.status === 401) {
+          if (!response.ok) {
+            let tmdbMsg = `TMDB responded with HTTP ${response.status}`;
+            try {
+              const errBody = await response.json();
+              if (errBody?.status_message) tmdbMsg = errBody.status_message;
+            } catch {
+              // ignore JSON parse errors
+            }
+
+            if (response.status === 401) {
+              throw createTmdbError(
+                "Invalid TMDB API credentials. Please check TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY in .env.",
+                502,
+                "TMDB_UNAUTHORIZED"
+              );
+            }
+            if (response.status === 404) {
+              throw createTmdbError("The requested movie could not be found on TMDB.", 404, "TMDB_NOT_FOUND");
+            }
+            if (response.status === 429 || response.status >= 500) {
+              const retryableErr = createTmdbError(
+                response.status === 429
+                  ? "TMDB rate limit reached. Please try again shortly."
+                  : `TMDB API error: ${tmdbMsg}`,
+                response.status === 429 ? 429 : 502,
+                response.status === 429 ? "TMDB_RATE_LIMITED" : "TMDB_ERROR"
+              );
+              retryableErr.retryable = true;
+              throw retryableErr;
+            }
+            throw createTmdbError(`TMDB API error: ${tmdbMsg}`, 502, "TMDB_ERROR");
+          }
+
+          const data = await response.json();
+          setCached(cacheKey, data, ttlMs);
+          return data;
+        } catch (err) {
+          clearTimeout(timeout);
+          const isNetworkOrTimeout = err.name === "AbortError" || !err.statusCode;
+          const canRetry = attempt < maxAttempts && (isNetworkOrTimeout || err.retryable);
+          if (canRetry) {
+            lastError = err;
+            await new Promise((resolve) => setTimeout(resolve, attempt * 300));
+            continue;
+          }
+          if (err.name === "AbortError") {
+            throw createTmdbError("TMDB request timed out. Please try again.", 504, "TMDB_TIMEOUT");
+          }
+          if (err.statusCode) throw err;
           throw createTmdbError(
-            "Invalid TMDB API credentials. Please check TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY in .env.",
+            `Could not connect to TMDB API: ${err.message}`,
             502,
-            "TMDB_UNAUTHORIZED"
+            "TMDB_UNAVAILABLE"
           );
         }
-        if (response.status === 404) {
-          throw createTmdbError("The requested movie could not be found on TMDB.", 404, "TMDB_NOT_FOUND");
-        }
-        if (response.status === 429) {
-          throw createTmdbError("TMDB rate limit reached. Please try again shortly.", 429, "TMDB_RATE_LIMITED");
-        }
-        throw createTmdbError(`TMDB API error: ${tmdbMsg}`, 502, "TMDB_ERROR");
       }
-
-      const data = await response.json();
-      setCached(cacheKey, data, ttlMs);
-      return data;
-    } catch (err) {
-      clearTimeout(timeout);
-      if (err.name === "AbortError") {
-        throw createTmdbError("TMDB request timed out. Please try again.", 504, "TMDB_TIMEOUT");
-      }
-      if (err.statusCode) throw err;
-      throw createTmdbError(
-        `Could not connect to TMDB API: ${err.message}`,
-        502,
-        "TMDB_UNAVAILABLE"
-      );
+      throw lastError || createTmdbError("Could not connect to TMDB API.", 502, "TMDB_UNAVAILABLE");
     } finally {
       inFlight.delete(cacheKey);
     }

@@ -21,7 +21,7 @@
     const overlay = document.getElementById("trailerModal");
     const frame = document.getElementById("trailerFrame");
     if (!overlay || !frame) return;
-    frame.src = "";
+    frame.src = "about:blank";
     overlay.classList.remove("open");
     document.body.style.overflow = "";
   }
@@ -96,23 +96,12 @@
     });
 
     try {
-      const [movieRes, creditsRes, videosRes, similarRes, recRes] = await Promise.allSettled([
-        CineAPI.apiRequest(`/api/movies/${movieId}`),
-        CineAPI.apiRequest(`/api/movies/${movieId}/credits`),
-        CineAPI.apiRequest(`/api/movies/${movieId}/videos`),
-        CineAPI.apiRequest(`/api/movies/${movieId}/similar`),
-        CineAPI.apiRequest(`/api/movies/${movieId}/recommendations`)
-      ]);
-
-      if (movieRes.status === "rejected") {
-        throw movieRes.reason;
-      }
-
-      const movie = movieRes.value;
-      const credits = creditsRes.status === "fulfilled" ? creditsRes.value : { cast: [], directors: [], writers: [] };
-      const videos = videosRes.status === "fulfilled" ? videosRes.value : { trailer: null, videos: [] };
-      const similar = similarRes.status === "fulfilled" ? similarRes.value.results : [];
-      const recommendations = recRes.status === "fulfilled" ? recRes.value.results : [];
+      // Single combined backend TMDB request avoids parallel connection drops & speeds up rendering
+      const movie = await CineAPI.apiRequest(`/api/movies/${movieId}?full=true`);
+      const credits = movie.credits || { cast: [], directors: [], writers: [] };
+      const videos = movie.videos || { trailer: null, videos: [] };
+      const similar = movie.similar || [];
+      const recommendations = movie.recommendations || [];
 
       document.title = `${movie.title} — CineVerse`;
 
